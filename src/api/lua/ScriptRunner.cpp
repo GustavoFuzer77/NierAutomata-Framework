@@ -1,11 +1,16 @@
 #include <algorithm>
+#include <deque>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 
 #include <imgui.h>
 #include <spdlog/spdlog.h>
 
 #include "Bindings.hpp"
+#include "EntityBindings.hpp"
+#include "core/EventBus.hpp"
+#include "core/GameThread.hpp"
 #include "core/Paths.hpp"
 
 #include "ScriptRunner.hpp"
@@ -15,17 +20,32 @@ namespace {
 // Everything sol-related lives here so the header stays light.
 struct LuaRuntime {
     sol::state state{};
-    std::vector<Callback> on_frame{};
-    std::vector<Callback> on_draw_ui{};
+    CallbackLists callbacks{};
     std::string current_script{};
 };
 
+// THREADING: the Lua state is used from the render thread (on_frame / on_draw_ui) and the game thread
+// (on_update + entity events). Every access holds this mutex (recursive: the game may Present from
+// inside its own update, and callbacks may call back into us).
+std::recursive_mutex g_lua_mutex{};
 std::unique_ptr<LuaRuntime> g_rt{};
 
+// Entity / input events captured on arbitrary threads, delivered to Lua later on a known thread.
+struct EntityEvent {
+    bool spawn;
+    uint32_t handle;
+};
+std::mutex g_events_mutex{};
+std::deque<EntityEvent> g_entity_events{};
+std::deque<core::InputEvent> g_input_events{};
+constexpr size_t MAX_QUEUED_EVENTS = 4096;
+
 // Runs every enabled callback; a callback that errors is disabled and its script is flagged.
-void run_callbacks(std::vector<Callback>& callbacks, std::vector<ScriptRunner::ScriptInfo>& scripts, const char* event, bool push_id) {
+template <typename... Args>
+void run_callbacks(std::vector<Callback>& callbacks, std::vector<ScriptRunner::ScriptInfo>& scripts, const char* event, bool push_id,
+    Args&&... args) {
     // Index-based with a size snapshot: a callback may register new callbacks (push_back), which
-    // would invalidate iterators/references. New callbacks start running next frame.
+    // would invalidate iterators/references. New callbacks start running on the next event.
     const size_t count = callbacks.size();
     for (size_t i = 0; i < count; ++i) {
         if (callbacks[i].disabled) {
@@ -40,7 +60,7 @@ void run_callbacks(std::vector<Callback>& callbacks, std::vector<ScriptRunner::S
             ImGui::PushID(script.c_str());
         }
 
-        const sol::protected_function_result result = fn();
+        const sol::protected_function_result result = fn(args...);
 
         if (push_id) {
             ImGui::PopID();
@@ -61,11 +81,33 @@ void run_callbacks(std::vector<Callback>& callbacks, std::vector<ScriptRunner::S
 
     g_rt->current_script.clear();
 }
+
+template <typename T> void push_bounded(std::deque<T>& q, T value) {
+    std::scoped_lock _{g_events_mutex};
+    if (q.size() < MAX_QUEUED_EVENTS) {
+        q.push_back(std::move(value));
+    }
+}
+
+template <typename T> std::deque<T> take(std::deque<T>& q) {
+    std::scoped_lock _{g_events_mutex};
+    std::deque<T> out{};
+    out.swap(q);
+    return out;
+}
 } // namespace
 
 ScriptRunner& ScriptRunner::get() {
     static ScriptRunner instance{};
     return instance;
+}
+
+void ScriptRunner::subscribe_events() {
+    auto& bus = core::EventBus::get();
+    bus.on_update([] { ScriptRunner::get().on_update(); });
+    bus.on_entity_spawn([](uint32_t handle, uintptr_t) { push_bounded(g_entity_events, EntityEvent{true, handle}); });
+    bus.on_entity_destroy([](uint32_t handle, uintptr_t) { push_bounded(g_entity_events, EntityEvent{false, handle}); });
+    bus.on_input([](const core::InputEvent& e) { push_bounded(g_input_events, e); });
 }
 
 void ScriptRunner::unload_all() {
@@ -82,7 +124,7 @@ void ScriptRunner::load_all() {
     lua.open_libraries(sol::lib::base, sol::lib::package, sol::lib::coroutine, sol::lib::string, sol::lib::table, sol::lib::math,
         sol::lib::utf8, sol::lib::os, sol::lib::io);
 
-    bind_nier(lua, BindingContext{&g_rt->on_frame, &g_rt->on_draw_ui, &g_rt->current_script});
+    bind_nier(lua, BindingContext{&g_rt->callbacks, &g_rt->current_script});
     bind_imgui(lua);
 
     const auto dir = paths::framework_dir() / L"autorun";
@@ -121,8 +163,23 @@ void ScriptRunner::load_all() {
     spdlog::info("[Lua] {} script(s) loaded from {}", m_scripts.size(), paths::to_utf8(dir));
 }
 
+void ScriptRunner::deliver_entity_events() {
+    for (const auto& e : take(g_entity_events)) {
+        if (e.spawn) {
+            run_callbacks(g_rt->callbacks.on_entity_spawn, m_scripts, "on_entity_spawn", false, LuaEntity{e.handle});
+        } else {
+            run_callbacks(g_rt->callbacks.on_entity_destroy, m_scripts, "on_entity_destroy", false, e.handle);
+        }
+    }
+}
+
 void ScriptRunner::on_frame() {
+    std::scoped_lock _{g_lua_mutex};
+
     if (!m_initialized || m_reload_requested.exchange(false)) {
+        if (!m_initialized) {
+            subscribe_events();
+        }
         m_initialized = true;
         try {
             load_all();
@@ -131,22 +188,55 @@ void ScriptRunner::on_frame() {
         }
     }
 
-    if (g_rt) {
-        run_callbacks(g_rt->on_frame, m_scripts, "on_frame", false);
+    if (!g_rt) {
+        return;
     }
+
+    // Without a game tick, entity events would never be delivered: deliver them here instead.
+    if (core::game_thread::stats().source == core::game_thread::TickSource::None) {
+        deliver_entity_events();
+    }
+
+    for (const auto& e : take(g_input_events)) {
+        run_callbacks(g_rt->callbacks.on_input, m_scripts, "on_input", false, e.message, e.wparam, e.lparam);
+    }
+
+    run_callbacks(g_rt->callbacks.on_frame, m_scripts, "on_frame", false);
+}
+
+void ScriptRunner::on_update() {
+    std::scoped_lock _{g_lua_mutex};
+    if (!g_rt) {
+        return;
+    }
+
+    deliver_entity_events();
+    run_callbacks(g_rt->callbacks.on_update, m_scripts, "on_update", false);
 }
 
 void ScriptRunner::on_draw_ui() {
+    std::scoped_lock _{g_lua_mutex};
     if (!g_rt) {
         return;
     }
 
     set_imgui_allowed(true);
-    run_callbacks(g_rt->on_draw_ui, m_scripts, "on_draw_ui", true);
+    run_callbacks(g_rt->callbacks.on_draw_ui, m_scripts, "on_draw_ui", true);
     set_imgui_allowed(false);
 }
 
+std::vector<ScriptRunner::ScriptInfo> ScriptRunner::scripts() const {
+    std::scoped_lock _{g_lua_mutex};
+    return m_scripts;
+}
+
 size_t ScriptRunner::callback_count() const {
-    return g_rt ? g_rt->on_frame.size() + g_rt->on_draw_ui.size() : 0;
+    std::scoped_lock _{g_lua_mutex};
+    if (!g_rt) {
+        return 0;
+    }
+    const auto& c = g_rt->callbacks;
+    return c.on_frame.size() + c.on_draw_ui.size() + c.on_update.size() + c.on_entity_spawn.size() + c.on_entity_destroy.size() +
+           c.on_input.size();
 }
 } // namespace nierfw::lua

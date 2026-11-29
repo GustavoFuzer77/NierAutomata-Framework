@@ -48,7 +48,13 @@ $required = @(
     "\[Lua\] Failed to load zz_test_syntax\.lua",
     "SMOKETEST get_player =\s+nil",
     "SMOKETEST imgui outside draw_ui blocked =\s+true",
-    "zz_test_errors\.lua\] error in on_frame callback \(callback disabled\).*SMOKETEST intentional error"
+    "zz_test_errors\.lua\] error in on_frame callback \(callback disabled\).*SMOKETEST intentional error",
+    "\[Lua\] Loaded zz_test_entities\.lua",
+    "SMOKETEST on_update ticks =\s+5\s+game_thread =\s+true",
+    "SMOKETEST get_entities type =\s+table\s+count =\s+0",
+    "SMOKETEST get_entity\(bogus\) =\s+nil",
+    "SMOKETEST get_player_entity =\s+nil",
+    "SMOKETEST enemies =\s+0"
 )
 if (Test-Path (Join-Path $fw "plugins\example_plugin.dll")) {
     $required += "\[Plugin\] Loaded example_plugin\.dll"

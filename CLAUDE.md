@@ -94,12 +94,28 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 ## Lua API (src/api/lua)
 
 - `ScriptRunner` owns one `sol::state`; loads `nierframework/autorun/*.lua` (sorted) on the first frame
-  and on "Reload scripts". All Lua runs on the render thread: `nier.on_frame` from the Present hook (game
-  swapchain only, before the ImGui frame), `nier.on_draw_ui` inside the Scripts tab.
+  and on "Reload scripts". Lua runs on two threads, always under one recursive mutex:
+  render thread (`on_frame`, `on_draw_ui`, `on_input`) and game thread (`on_update`, `on_entity_spawn`,
+  `on_entity_destroy`). Entity/input events are queued by the hooks and delivered later on those threads.
 - A callback that errors is disabled (logged once, shown in the Scripts tab); load errors don't stop other scripts.
-- `nier.on_frame(fn)`, `nier.on_draw_ui(fn)`, `nier.log(...)` (and `print`) -> log with `[Lua:<script>]`,
-  `nier.get_player()` -> snapshot table `{name, handle, position={x,y,z}, facing}` or nil (never raw pointers).
+- `nier.log(...)`/`print`, `nier.get_player()` (snapshot table), `nier.get_player_entity()`, `nier.get_entities([class])`,
+  `nier.get_entity(handle)`, `nier.is_game_thread()`.
+- `Entity` usertype holds only a handle and re-resolves on every call (destroyed -> nil). Game-thread-only
+  methods (`get_hp`, `get_hp_max`, `call`, `set_position`) raise a Lua error elsewhere.
 - `imgui.*` (text, text_colored, button, checkbox, slider_float, collapsing_header, same_line, separator)
   errors out outside `nier.on_draw_ui`. Each script's UI is wrapped in `PushID(script name)`.
 - Libraries: base, package, coroutine, string, table, math, utf8, os, io (scripts are trusted like plugins).
-- Example: `data/nierframework/autorun/example.lua`.
+- Example (full API reference in its header): `data/nierframework/autorun/example.lua`.
+
+## Game thread (src/core/GameThread, EventBus)
+
+- `GameUpdate` (mid hook) is the preferred tick if it fires >= 10/s on one thread; otherwise Present is
+  used when entities spawn on the render thread. Decision + rates/thread ids are logged and shown in General.
+- Game functions (script functions, writes) only run when `game_thread::is_game_thread()`; other threads
+  use `game_thread::run_on_game_thread(fn)`.
+
+## Tests
+
+`powershell -ExecutionPolicy Bypass -File toolsun_all_tests.ps1` runs unit tests (`nierfw-tests`),
+`nierfw-analyze --verify` against the installed exe and the smoke test (`tools/smoketest/run.ps1`:
+UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run it before every commit.

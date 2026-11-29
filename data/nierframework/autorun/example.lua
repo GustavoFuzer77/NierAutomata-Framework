@@ -2,17 +2,34 @@
 -- Every .lua file in nierframework/autorun is loaded at startup (alphabetical order).
 -- Use "Reload scripts" in the Scripts tab (Insert menu) after editing.
 --
--- API (phase 1):
---   nier.on_frame(fn)    fn() runs every frame on the render thread
---   nier.on_draw_ui(fn)  fn() runs while the Scripts tab is visible; imgui.* only works here
---   nier.log(...)        writes to nierframework/log.txt (print does the same)
---   nier.get_player()    snapshot table { name, handle, position = {x, y, z}, facing } or nil
+-- Callbacks (and the thread they run on):
+--   nier.on_frame(fn)              render thread, every frame
+--   nier.on_draw_ui(fn)            render thread, while the Scripts tab is visible (imgui.* only here)
+--   nier.on_update(fn)             GAME thread, every game tick (game functions can be called here)
+--   nier.on_entity_spawn(fn(e))    game thread, after an entity is created
+--   nier.on_entity_destroy(fn(h))  game thread, when an entity is terminated (receives the handle)
+--   nier.on_input(fn(msg, wp, lp)) render thread, window keyboard/mouse messages (WM_*)
+--
+-- Functions:
+--   nier.log(...) / print(...)     -> nierframework/log.txt
+--   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing } or nil
+--   nier.get_player_entity()       Entity or nil
+--   nier.get_entities([class])     array of Entity, optionally only RTTI subclasses of `class` ("EmBase", ...)
+--   nier.get_entity(handle)        Entity or nil
+--   nier.is_game_thread()
+--
+-- Entity (holds only a handle; methods return nil once the entity is gone):
+--   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")
+--   e:get_position() -> x, y, z    e:get_facing()    e:get_health_field()
+--   game thread only: e:get_hp(), e:get_hp_max(), e:call("Behavior.setSuspend", 1), e:set_position(x, y, z) [experimental]
 
 nier.log("example.lua loaded")
 
 local frames = 0
 local show_details = true
 local last_player_name = nil
+local player_hp, player_hp_max = nil, nil
+local spawned = 0
 
 nier.on_frame(function()
     frames = frames + 1
@@ -26,12 +43,29 @@ nier.on_frame(function()
     end
 end)
 
+-- Game functions (getHp) may only run on the game thread: sample here, display in on_draw_ui.
+nier.on_update(function()
+    local p = nier.get_player_entity()
+    if p then
+        local ok, hp = pcall(p.get_hp, p)
+        local ok2, hp_max = pcall(p.get_hp_max, p)
+        player_hp = ok and hp or nil
+        player_hp_max = ok2 and hp_max or nil
+    else
+        player_hp, player_hp_max = nil, nil
+    end
+end)
+
+nier.on_entity_spawn(function(entity)
+    spawned = spawned + 1
+end)
+
 nier.on_draw_ui(function()
     if not imgui.collapsing_header("Example script") then
         return
     end
 
-    imgui.text(string.format("Frames since load: %d", frames))
+    imgui.text(string.format("Frames since load: %d   Entities spawned since load: %d", frames, spawned))
 
     local changed
     changed, show_details = imgui.checkbox("Show player details", show_details)
@@ -44,7 +78,13 @@ nier.on_draw_ui(function()
             local p = player.position
             imgui.text(string.format("%s  pos: %.2f, %.2f, %.2f  yaw: %.1f deg",
                 player.name, p.x, p.y, p.z, math.deg(player.facing)))
+            if player_hp then
+                imgui.text(string.format("HP (getHp on game thread): %d / %d", player_hp, player_hp_max or -1))
+            end
         end
+
+        imgui.text(string.format("Enemies alive: %d   NPCs: %d",
+            #nier.get_entities("EmBase"), #nier.get_entities("NPC")))
     end
 
     if imgui.button("Say hi in the log") then

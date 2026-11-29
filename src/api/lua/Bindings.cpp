@@ -3,6 +3,8 @@
 
 #include "sdk/Player.hpp"
 
+#include "EntityBindings.hpp"
+
 #include "Bindings.hpp"
 
 namespace nierfw::lua {
@@ -46,13 +48,18 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     g_current_script = ctx.current_script;
     auto nier = lua.create_named_table("nier");
 
-    nier["on_frame"] = [ctx](sol::protected_function fn) {
-        ctx.on_frame->push_back(Callback{std::move(fn), *ctx.current_script});
+    const auto registrar = [ctx](std::vector<Callback> CallbackLists::*list) {
+        return [ctx, list](sol::protected_function fn) { (ctx.callbacks->*list).push_back(Callback{std::move(fn), *ctx.current_script}); };
     };
 
-    nier["on_draw_ui"] = [ctx](sol::protected_function fn) {
-        ctx.on_draw_ui->push_back(Callback{std::move(fn), *ctx.current_script});
-    };
+    nier["on_frame"] = registrar(&CallbackLists::on_frame);
+    nier["on_draw_ui"] = registrar(&CallbackLists::on_draw_ui);
+    nier["on_update"] = registrar(&CallbackLists::on_update);
+    nier["on_entity_spawn"] = registrar(&CallbackLists::on_entity_spawn);
+    nier["on_entity_destroy"] = registrar(&CallbackLists::on_entity_destroy);
+    nier["on_input"] = registrar(&CallbackLists::on_input);
+
+    bind_entities(lua, nier);
 
     nier["log"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
 
