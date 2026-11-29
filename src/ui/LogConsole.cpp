@@ -26,13 +26,13 @@ bool g_autoscroll{true};
 } // namespace
 
 void draw_log_console() {
-    if (ImGui::Button("Limpar")) {
+    if (ImGui::Button("Clear")) {
         log::clear_lines();
     }
     ImGui::SameLine();
     ImGui::Checkbox("Auto-scroll", &g_autoscroll);
     ImGui::SameLine();
-    g_filter.Draw("Filtro", 200.0f);
+    g_filter.Draw("Filter", 200.0f);
 
     ImGui::BeginChild("log_lines", ImVec2{0, 0}, ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
 

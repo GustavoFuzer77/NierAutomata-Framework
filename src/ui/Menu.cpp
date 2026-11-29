@@ -11,13 +11,13 @@ namespace nierfw::ui {
 namespace {
 void draw_general_tab() {
     ImGui::Text("NierFramework %s", NIERFW_VERSION_STRING);
-    ImGui::TextDisabled("Insert: abrir/fechar menu");
+    ImGui::TextDisabled("Insert: toggle menu");
     ImGui::Separator();
 
     if (g_framework != nullptr) {
         const auto& game = g_framework->game_info();
-        ImGui::Text("Executavel: %s", game.exe_name.c_str());
-        ImGui::Text("Base: 0x%llX  Tamanho: 0x%X", static_cast<unsigned long long>(game.base), game.size_of_image);
+        ImGui::Text("Executable: %s", game.exe_name.c_str());
+        ImGui::Text("Base: 0x%llX  Size: 0x%X", static_cast<unsigned long long>(game.base), game.size_of_image);
         ImGui::Text("PE timestamp: 0x%08X", game.timestamp);
     }
 
@@ -29,9 +29,9 @@ void draw_hooks_tab() {
     const auto hooks = core::HookManager::get().list();
 
     if (ImGui::BeginTable("hooks", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
-        ImGui::TableSetupColumn("Nome");
-        ImGui::TableSetupColumn("Tipo");
-        ImGui::TableSetupColumn("Endereco");
+        ImGui::TableSetupColumn("Name");
+        ImGui::TableSetupColumn("Type");
+        ImGui::TableSetupColumn("Address");
         ImGui::TableHeadersRow();
 
         for (const auto& h : hooks) {
@@ -58,7 +58,7 @@ void draw(bool menu_open) {
 
     if (ImGui::Begin("NierFramework")) {
         if (ImGui::BeginTabBar("tabs")) {
-            if (ImGui::BeginTabItem("Geral")) {
+            if (ImGui::BeginTabItem("General")) {
                 draw_general_tab();
                 ImGui::EndTabItem();
             }

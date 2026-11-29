@@ -37,6 +37,7 @@ Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-onl
 - Formatting: `.clang-format` (copied from AutomataMP: LLVM base, 4 spaces, 140 cols, `PointerAlignment: Left`).
 - Files: `PascalCase.hpp/.cpp` for classes; `snake_case` for functions and variables; `m_` prefix for members.
 - Logging via spdlog (`nierframework/log.txt`).
+- User-facing text (ImGui, log messages, config comments, MessageBoxes) is in English.
 
 ## Build
 
