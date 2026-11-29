@@ -55,6 +55,14 @@ EventBus::Id EventBus::on_input(InputFn fn) {
     return add(m_input, std::move(fn));
 }
 
+EventBus::Id EventBus::on_frame(UpdateFn fn) {
+    return add(m_frame, std::move(fn));
+}
+
+EventBus::Id EventBus::on_draw_ui(UpdateFn fn) {
+    return add(m_draw_ui, std::move(fn));
+}
+
 void EventBus::remove(Id id) {
     std::scoped_lock _{m_mutex};
     const auto erase = [id](auto& list) { std::erase_if(list, [id](const auto& s) { return s.id == id; }); };
@@ -62,6 +70,8 @@ void EventBus::remove(Id id) {
     erase(m_spawn);
     erase(m_destroy);
     erase(m_input);
+    erase(m_frame);
+    erase(m_draw_ui);
 }
 
 void EventBus::dispatch_update() {
@@ -78,5 +88,13 @@ void EventBus::dispatch_entity_destroy(uint32_t handle, uintptr_t entity) {
 
 void EventBus::dispatch_input(const InputEvent& e) {
     dispatch(m_input, "on_input", e);
+}
+
+void EventBus::dispatch_frame() {
+    dispatch(m_frame, "on_frame");
+}
+
+void EventBus::dispatch_draw_ui() {
+    dispatch(m_draw_ui, "on_draw_ui");
 }
 } // namespace nierfw::core

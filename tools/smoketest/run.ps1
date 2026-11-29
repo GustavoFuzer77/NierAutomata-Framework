@@ -21,8 +21,11 @@ New-Item -ItemType Directory -Force (Join-Path $fw "autorun") | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $fw "plugins") | Out-Null
 Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "autorun")
 Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
-$pluginDll = Join-Path $root "build\examples\example_plugin\$Config\example_plugin.dll"
-if (Test-Path $pluginDll) { Copy-Item $pluginDll (Join-Path $fw "plugins") }
+foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll", "build\$Config\crash_plugin.dll")) {
+    $path = Join-Path $root $plugin
+    if (!(Test-Path $path)) { Write-Host "Missing $path (build first)"; exit 2 }
+    Copy-Item $path (Join-Path $fw "plugins")
+}
 "[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
 $p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
@@ -62,10 +65,14 @@ $required = @(
     "\[Input\] menu open: blocking game reads of IDirectInputDevice8::GetDeviceState",
     "\[Input\] menu open: blocking game reads of IDirectInputDevice8::GetDeviceData"
 )
-if (Test-Path (Join-Path $fw "plugins\example_plugin.dll")) {
-    $required += "\[Plugin\] Loaded example_plugin\.dll"
-    $required += "\[example_plugin\] initialized"
-}
+$required += @(
+    "\[Plugin\] Loaded example_plugin\.dll",
+    "\[example_plugin\] initialized \(API 1\.0",
+    "\[example_plugin\] on_update ticks=5 game_thread=1",
+    "\[example_plugin\] drew UI",
+    "\[Plugin\] Loaded crash_plugin\.dll",
+    "\[Plugin\] on_update callback #\d+ crashed \(SEH exception\) and was removed"
+)
 foreach ($r in $required) { Check "log has /$r/" ($log -match $r) }
 
 # Lines that must never appear

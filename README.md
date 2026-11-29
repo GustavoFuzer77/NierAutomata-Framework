@@ -4,7 +4,9 @@ Modding framework for **NieR:Automata** (Steam, x64, DX11), inspired by
 [REFramework](https://github.com/praydog/REFramework). It loads as a proxy `dinput8.dll` and exposes
 the game to mods through Lua scripts (`nierframework/autorun/*.lua`) and a C API for native plugins.
 
-> Status: early development (phase 1/2).
+> Status: early development. Working: proxy loader, ImGui menu (Insert), runtime anchors, entity explorer
+> with RTTI classes, Lua scripting (`nierframework/autorun`), native plugins (`nierframework/plugins`, C API in
+> `include/nierframework/API.h`), input blocking while the menu is open.
 
 ## Build
 
@@ -15,6 +17,8 @@ build_vs2022.bat
 ```
 
 Requires Visual Studio 2022 and CMake >= 3.28. See [CLAUDE.md](CLAUDE.md) for the architecture and options.
+
+Tests (no game launch needed): `powershell -ExecutionPolicy Bypass -File toolsun_all_tests.ps1`
 
 ## Install
 

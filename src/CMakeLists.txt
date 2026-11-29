@@ -43,9 +43,10 @@ if(NIERFW_DEPLOY)
             -DDLL=$<TARGET_FILE:nierframework>
             -DSRC=${CMAKE_SOURCE_DIR}/data/nierframework
             "-DDST=${NIERFW_GAME_DIR}"
+            -DPLUGINS=$<TARGET_FILE:example_plugin>
             -P ${CMAKE_SOURCE_DIR}/cmake/Deploy.cmake
         COMMENT "Deploying NierFramework to ${NIERFW_GAME_DIR}"
         VERBATIM
     )
-    add_dependencies(nierfw-deploy nierframework)
+    add_dependencies(nierfw-deploy nierframework example_plugin)
 endif()

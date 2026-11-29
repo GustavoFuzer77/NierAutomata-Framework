@@ -128,3 +128,15 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   by the WndProc hook. Our own reads (ImGui, Insert hotkey via `input::raw_key_down`) are unaffected.
 - `EventBus::on_input` / `nier.on_input(fn(msg, wparam, lparam))` receive every keyboard/mouse window message.
 - Debug options (config.ini `[Debug]`): `UiSelfTest`, `ForcePresentTick`, `MenuOpenOnStart` (used by the smoke test).
+
+## Native plugins (include/nierframework/API.h, src/api/plugin)
+
+- DLLs in `nierframework/plugins/` are loaded (sorted) on the init thread after anchors/hooks. Required
+  export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
+- `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
+  on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
+  get_anchor(name), shared ImGui context/allocators. API version 1.0.
+- Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
+  the plugin failed (shown in the Plugins tab).
+- Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).
+  `tools/smoketest/crash_plugin` exists only for the smoke test.

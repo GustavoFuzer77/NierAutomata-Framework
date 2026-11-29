@@ -4,6 +4,7 @@
 #include "EntityExplorer.hpp"
 #include "LogConsole.hpp"
 #include "PlayerPanel.hpp"
+#include "PluginsPanel.hpp"
 #include "ScriptsPanel.hpp"
 #include "core/Config.hpp"
 #include "core/Framework.hpp"
@@ -98,6 +99,7 @@ void draw(bool menu_open) {
             {"selftest: Player", &draw_player_panel},
             {"selftest: Entities", &draw_entity_explorer},
             {"selftest: Scripts", &draw_scripts_panel},
+            {"selftest: Plugins", &draw_plugins_panel},
             {"selftest: Log", &draw_log_console},
             {"selftest: Anchors", &draw_anchors_panel},
             {"selftest: Hooks", &draw_hooks_tab},
@@ -133,6 +135,10 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Scripts")) {
                 draw_scripts_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Plugins")) {
+                draw_plugins_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Log")) {

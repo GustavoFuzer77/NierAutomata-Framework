@@ -1,0 +1,269 @@
+#include <algorithm>
+#include <cstring>
+#include <memory>
+
+#include <imgui.h>
+#include <spdlog/spdlog.h>
+
+#include "core/AnchorResolver.hpp"
+#include "core/EventBus.hpp"
+#include "core/GameThread.hpp"
+#include "core/Memory.hpp"
+#include "sdk/EntityList.hpp"
+#include "sdk/Math.hpp"
+#include "sdk/Offsets.hpp"
+#include "sdk/Player.hpp"
+#include "sdk/Rtti.hpp"
+#include "sdk/ScriptFunctions.hpp"
+#include "ui/Renderer.hpp"
+
+#include "SehInvoke.hpp"
+
+#include "PluginApi.hpp"
+
+namespace nierfw::plugin {
+namespace {
+using core::EventBus;
+
+// Shared between the EventBus subscription and its own lambda so a crashing callback can remove itself.
+struct Registration {
+    EventBus::Id id{};
+};
+
+void report_crash(const char* event, EventBus::Id id) {
+    spdlog::error("[Plugin] {} callback #{} crashed (SEH exception) and was removed", event, id);
+}
+
+template <typename Subscribe> NierFWCallbackId register_void(const char* event, Subscribe subscribe, NierFWVoidCallback cb, void* user) {
+    if (cb == nullptr) {
+        return 0;
+    }
+    auto reg = std::make_shared<Registration>();
+    reg->id = subscribe([cb, user, reg, event] {
+        if (!invoke(cb, user)) {
+            report_crash(event, reg->id);
+            EventBus::get().remove(reg->id);
+        }
+    });
+    return reg->id;
+}
+
+template <typename Subscribe> NierFWCallbackId register_entity(const char* event, Subscribe subscribe, NierFWEntityCallback cb, void* user) {
+    if (cb == nullptr) {
+        return 0;
+    }
+    auto reg = std::make_shared<Registration>();
+    reg->id = subscribe([cb, user, reg, event](uint32_t handle, uintptr_t) {
+        if (!invoke(cb, handle, user)) {
+            report_crash(event, reg->id);
+            EventBus::get().remove(reg->id);
+        }
+    });
+    return reg->id;
+}
+
+uint32_t copy_string(const std::string& s, char* buffer, uint32_t size) {
+    if (buffer != nullptr && size > 0) {
+        const auto n = std::min<size_t>(s.size(), size - 1);
+        std::memcpy(buffer, s.data(), n);
+        buffer[n] = '\0';
+    }
+    return static_cast<uint32_t>(s.size());
+}
+
+std::optional<uintptr_t> behavior_of(uint32_t handle) {
+    const auto ent = sdk::EntityList::get_by_handle(handle);
+    return ent ? ent->behavior() : std::nullopt;
+}
+
+bool behavior_is_a(uintptr_t behavior, std::string_view cls) {
+    const auto info = sdk::rtti::from_object(behavior);
+    return info != nullptr && sdk::rtti::derives_from(*info, cls);
+}
+
+// --- Table entries -------------------------------------------------------------------------------
+void api_log(NierFWLogLevel level, const char* message) {
+    const char* msg = message != nullptr ? message : "";
+    switch (level) {
+    case NIERFW_LOG_DEBUG:
+        spdlog::debug("{}", msg);
+        break;
+    case NIERFW_LOG_WARN:
+        spdlog::warn("{}", msg);
+        break;
+    case NIERFW_LOG_ERROR:
+        spdlog::error("{}", msg);
+        break;
+    default:
+        spdlog::info("{}", msg);
+        break;
+    }
+}
+
+NierFWCallbackId api_on_frame(NierFWVoidCallback cb, void* user) {
+    return register_void("on_frame", [](auto fn) { return EventBus::get().on_frame(std::move(fn)); }, cb, user);
+}
+NierFWCallbackId api_on_draw_ui(NierFWVoidCallback cb, void* user) {
+    return register_void("on_draw_ui", [](auto fn) { return EventBus::get().on_draw_ui(std::move(fn)); }, cb, user);
+}
+NierFWCallbackId api_on_update(NierFWVoidCallback cb, void* user) {
+    return register_void("on_update", [](auto fn) { return EventBus::get().on_update(std::move(fn)); }, cb, user);
+}
+NierFWCallbackId api_on_entity_spawn(NierFWEntityCallback cb, void* user) {
+    return register_entity("on_entity_spawn", [](auto fn) { return EventBus::get().on_entity_spawn(std::move(fn)); }, cb, user);
+}
+NierFWCallbackId api_on_entity_destroy(NierFWEntityCallback cb, void* user) {
+    return register_entity("on_entity_destroy", [](auto fn) { return EventBus::get().on_entity_destroy(std::move(fn)); }, cb, user);
+}
+void api_remove_callback(NierFWCallbackId id) {
+    EventBus::get().remove(id);
+}
+
+bool api_is_game_thread() {
+    return core::game_thread::is_game_thread();
+}
+bool api_is_menu_open() {
+    return ui::is_menu_open();
+}
+
+uint32_t api_get_player_handle() {
+    const auto p = sdk::Player::get();
+    return p ? p->entity().handle().value_or(0) : 0;
+}
+
+uint32_t api_get_entities(uint32_t* out, uint32_t capacity) {
+    uint32_t total = 0;
+    sdk::EntityList::for_each([&](const sdk::EntityList::Entry& e) {
+        if (out != nullptr && total < capacity) {
+            out[total] = e.handle;
+        }
+        ++total;
+        return true;
+    });
+    return total;
+}
+
+bool api_entity_is_valid(uint32_t handle) {
+    return sdk::EntityList::get_by_handle(handle).has_value();
+}
+
+uint32_t api_entity_get_name(uint32_t handle, char* buffer, uint32_t size) {
+    const auto ent = sdk::EntityList::get_by_handle(handle);
+    const auto name = ent ? ent->name() : std::nullopt;
+    return name ? copy_string(*name, buffer, size) : copy_string({}, buffer, size);
+}
+
+uint32_t api_entity_get_class(uint32_t handle, char* buffer, uint32_t size) {
+    const auto behavior = behavior_of(handle);
+    const auto info = behavior ? sdk::rtti::from_object(*behavior) : nullptr;
+    return copy_string(info ? info->name : std::string{}, buffer, size);
+}
+
+bool api_entity_is_a(uint32_t handle, const char* cls) {
+    const auto behavior = behavior_of(handle);
+    return cls != nullptr && behavior && behavior_is_a(*behavior, cls);
+}
+
+bool api_entity_get_position(uint32_t handle, NierFWVec3* out) {
+    const auto behavior = behavior_of(handle);
+    if (out == nullptr || !behavior || !behavior_is_a(*behavior, "cModel")) {
+        return false;
+    }
+    const auto p = mem::safe_read<sdk::Vector4f>(*behavior + sdk::offsets::cModel::position);
+    if (!p) {
+        return false;
+    }
+    *out = NierFWVec3{p->x, p->y, p->z};
+    return true;
+}
+
+bool api_entity_get_facing(uint32_t handle, float* out) {
+    const auto behavior = behavior_of(handle);
+    if (out == nullptr || !behavior || !behavior_is_a(*behavior, "cModel")) {
+        return false;
+    }
+    const auto f = mem::safe_read<float>(*behavior + sdk::offsets::cModel::facing);
+    if (!f) {
+        return false;
+    }
+    *out = *f;
+    return true;
+}
+
+bool api_entity_get_hp(uint32_t handle, int32_t* hp, int32_t* hp_max) {
+    const auto behavior = behavior_of(handle);
+    if (!behavior) {
+        return false;
+    }
+    const auto a = sdk::script::call_i32("BehaviorAppBase.getHp", *behavior); // checks game thread + class
+    const auto b = sdk::script::call_i32("BehaviorAppBase.getHpMax", *behavior);
+    if (!a.value || !b.value) {
+        return false;
+    }
+    if (hp != nullptr) {
+        *hp = *a.value;
+    }
+    if (hp_max != nullptr) {
+        *hp_max = *b.value;
+    }
+    return true;
+}
+
+uintptr_t api_get_anchor(const char* name) {
+    if (name == nullptr) {
+        return 0;
+    }
+    const auto* anchor = core::AnchorResolver::get().find(name);
+    return anchor != nullptr ? anchor->get().value_or(0) : 0;
+}
+
+void* api_get_imgui_context() {
+    return ImGui::GetCurrentContext();
+}
+
+void api_get_imgui_allocators(void** alloc_func, void** free_func, void** user_data) {
+    ImGuiMemAllocFunc a{};
+    ImGuiMemFreeFunc f{};
+    void* u{};
+    ImGui::GetAllocatorFunctions(&a, &f, &u);
+    if (alloc_func != nullptr) {
+        *alloc_func = reinterpret_cast<void*>(a);
+    }
+    if (free_func != nullptr) {
+        *free_func = reinterpret_cast<void*>(f);
+    }
+    if (user_data != nullptr) {
+        *user_data = u;
+    }
+}
+
+const NierFWFunctions g_functions{
+    .size = sizeof(NierFWFunctions),
+    .log = &api_log,
+    .on_frame = &api_on_frame,
+    .on_draw_ui = &api_on_draw_ui,
+    .on_update = &api_on_update,
+    .on_entity_spawn = &api_on_entity_spawn,
+    .on_entity_destroy = &api_on_entity_destroy,
+    .remove_callback = &api_remove_callback,
+    .is_game_thread = &api_is_game_thread,
+    .is_menu_open = &api_is_menu_open,
+    .get_player_handle = &api_get_player_handle,
+    .get_entities = &api_get_entities,
+    .entity_is_valid = &api_entity_is_valid,
+    .entity_get_name = &api_entity_get_name,
+    .entity_get_class = &api_entity_get_class,
+    .entity_is_a = &api_entity_is_a,
+    .entity_get_position = &api_entity_get_position,
+    .entity_get_facing = &api_entity_get_facing,
+    .entity_get_hp = &api_entity_get_hp,
+    .get_anchor = &api_get_anchor,
+    .get_imgui_context = &api_get_imgui_context,
+    .get_imgui_allocators = &api_get_imgui_allocators,
+};
+} // namespace
+
+const NierFWFunctions* functions() {
+    return &g_functions;
+}
+} // namespace nierfw::plugin

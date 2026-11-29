@@ -14,3 +14,12 @@ endforeach()
 if(NOT EXISTS "${DST}/nierframework/config.ini")
     file(COPY_FILE "${SRC}/config.ini" "${DST}/nierframework/config.ini")
 endif()
+
+# Plugins (semicolon-separated list of DLLs) -> nierframework/plugins/
+if(PLUGINS)
+    file(MAKE_DIRECTORY "${DST}/nierframework/plugins")
+    foreach(_p IN LISTS PLUGINS)
+        get_filename_component(_name "${_p}" NAME)
+        file(COPY_FILE "${_p}" "${DST}/nierframework/plugins/${_name}" ONLY_IF_DIFFERENT)
+    endforeach()
+endif()

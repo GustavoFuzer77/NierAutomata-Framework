@@ -12,7 +12,9 @@
 #include "Log.hpp"
 #include "Paths.hpp"
 #include "Version.hpp"
+#include "EventBus.hpp"
 #include "api/lua/ScriptRunner.hpp"
+#include "api/plugin/PluginLoader.hpp"
 #include "loader/D3D11Hook.hpp"
 #include "loader/Dinput8Proxy.hpp"
 #include "ui/Renderer.hpp"
@@ -60,6 +62,7 @@ Framework::Framework(HMODULE self)
     ui::set_on_frame([] {
         core::game_thread::on_present();
         lua::ScriptRunner::get().on_frame();
+        core::EventBus::get().dispatch_frame(); // native plugins' on_frame
     });
 
     m_d3d11_hooked = loader::install_d3d11_hook(loader::D3D11Callbacks{
@@ -89,6 +92,9 @@ void Framework::late_init() {
 
     // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
     core::game_thread::install_hooks();
+
+    // Native plugins last: they may query anchors and register for game-thread events.
+    plugin::load_all();
 }
 
 void Framework::read_game_info() {

@@ -31,6 +31,7 @@ add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/MP> $<$<CXX_COMPILER_ID:MSVC>:/ut
 include(cmake/Dependencies.cmake)
 
 add_subdirectory(src)
+add_subdirectory(examples/example_plugin)
 
 add_subdirectory(tools/nierfw-analyze)
 add_subdirectory(tools/tests)
@@ -42,3 +43,8 @@ set_target_properties(nierfw-smoketest PROPERTIES FOLDER tools)
 
 # Editor support: clangd config with our include paths (gitignored).
 configure_file(cmake/clangd.in ${CMAKE_SOURCE_DIR}/.clangd @ONLY)
+
+# Smoke-test plugin that crashes on purpose (never deployed to the game).
+add_library(nierfw-crash-plugin SHARED tools/smoketest/crash_plugin/CrashPlugin.cpp)
+target_include_directories(nierfw-crash-plugin PRIVATE ${CMAKE_SOURCE_DIR}/include)
+set_target_properties(nierfw-crash-plugin PROPERTIES FOLDER tools OUTPUT_NAME crash_plugin)

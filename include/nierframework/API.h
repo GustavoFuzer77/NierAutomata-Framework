@@ -1,22 +1,111 @@
 /*
- * NierFramework public C API.
+ * NierFramework public C API (native plugins).
  *
- * Stable ABI for native plugins. Rules:
- *  - Plain C, no C++ types across the boundary.
- *  - Only append to structs/function tables; never reorder or remove.
- *  - Bump NIERFW_API_VERSION_MINOR on additions, MAJOR on breaking changes.
+ * A plugin is a DLL in nierframework/plugins/. It must export:
  *
- * Step 1: version info only. The function table is filled in later phases.
+ *     bool nierfw_plugin_initialize(const NierFWPluginInitParam* param);   (required)
+ *     void nierfw_plugin_required_version(NierFWPluginVersion* out);       (optional)
+ *
+ * nierfw_plugin_initialize runs once, on NierFramework's init thread, after anchors are resolved.
+ * Return false to signal a failed init (the DLL stays loaded but is marked failed).
+ *
+ * ABI rules:
+ *  - Plain C. Only fixed-size types cross the boundary.
+ *  - NierFWFunctions only grows at the end; check `size` before using members added in later minors.
+ *  - MAJOR changes break compatibility (plugins requiring another major are not initialized).
+ *
+ * Threads (where callbacks run):
+ *  - on_frame        render thread, once per frame, before the UI is built
+ *  - on_draw_ui      render thread, inside the "Plugins" tab of the menu (ImGui calls allowed)
+ *  - on_update       game thread, once per game tick (game functions like entity_get_hp allowed)
+ *  - on_entity_spawn / on_entity_destroy   immediately, on the thread that created/terminated it
+ * A callback that crashes (SEH exception) is removed and logged instead of taking the game down.
+ *
+ * ImGui: link the same Dear ImGui version NierFramework uses (third_party/imgui) and, in
+ * nierfw_plugin_initialize, call:
+ *     ImGui::SetCurrentContext((ImGuiContext*)fn->get_imgui_context());
+ *     fn->get_imgui_allocators(&alloc, &free, &user); ImGui::SetAllocatorFunctions(alloc, free, user);
  */
 #ifndef NIERFRAMEWORK_API_H
 #define NIERFRAMEWORK_API_H
+
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define NIERFW_API_VERSION_MAJOR 0
-#define NIERFW_API_VERSION_MINOR 1
+#define NIERFW_API_VERSION_MAJOR 1
+#define NIERFW_API_VERSION_MINOR 0
+
+typedef enum NierFWLogLevel {
+    NIERFW_LOG_DEBUG = 1,
+    NIERFW_LOG_INFO = 2,
+    NIERFW_LOG_WARN = 3,
+    NIERFW_LOG_ERROR = 4,
+} NierFWLogLevel;
+
+typedef struct NierFWVec3 {
+    float x, y, z;
+} NierFWVec3;
+
+typedef struct NierFWPluginVersion {
+    uint32_t major;
+    uint32_t minor;
+} NierFWPluginVersion;
+
+typedef uint64_t NierFWCallbackId; /* 0 = registration failed */
+
+typedef void (*NierFWVoidCallback)(void* user);
+typedef void (*NierFWEntityCallback)(uint32_t handle, void* user);
+
+typedef struct NierFWFunctions {
+    uint32_t size; /* sizeof(NierFWFunctions) as compiled into NierFramework */
+
+    /* --- Logging (nierframework/log.txt) --- */
+    void (*log)(NierFWLogLevel level, const char* message);
+
+    /* --- Callbacks --- */
+    NierFWCallbackId (*on_frame)(NierFWVoidCallback cb, void* user);
+    NierFWCallbackId (*on_draw_ui)(NierFWVoidCallback cb, void* user);
+    NierFWCallbackId (*on_update)(NierFWVoidCallback cb, void* user);
+    NierFWCallbackId (*on_entity_spawn)(NierFWEntityCallback cb, void* user);
+    NierFWCallbackId (*on_entity_destroy)(NierFWEntityCallback cb, void* user);
+    void (*remove_callback)(NierFWCallbackId id);
+
+    /* --- Threads / state --- */
+    bool (*is_game_thread)(void);
+    bool (*is_menu_open)(void);
+
+    /* --- Entities (identified by handle; every call re-validates, 0/false if gone) --- */
+    uint32_t (*get_player_handle)(void);                           /* 0 if no controlled character */
+    uint32_t (*get_entities)(uint32_t* out, uint32_t capacity);    /* writes up to capacity, returns total */
+    bool (*entity_is_valid)(uint32_t handle);
+    uint32_t (*entity_get_name)(uint32_t handle, char* buffer, uint32_t buffer_size);  /* length, 0 if none */
+    uint32_t (*entity_get_class)(uint32_t handle, char* buffer, uint32_t buffer_size); /* RTTI class of the behavior */
+    bool (*entity_is_a)(uint32_t handle, const char* class_name);
+    bool (*entity_get_position)(uint32_t handle, NierFWVec3* out);
+    bool (*entity_get_facing)(uint32_t handle, float* out);
+    bool (*entity_get_hp)(uint32_t handle, int32_t* hp, int32_t* hp_max); /* game thread only */
+
+    /* --- Anchors: resolved game address by anchor name (see the Anchors tab), 0 if unresolved --- */
+    uintptr_t (*get_anchor)(const char* name);
+
+    /* --- ImGui sharing --- */
+    void* (*get_imgui_context)(void);
+    void (*get_imgui_allocators)(void** alloc_func, void** free_func, void** user_data);
+} NierFWFunctions;
+
+typedef struct NierFWPluginInitParam {
+    uint32_t api_version_major;
+    uint32_t api_version_minor;
+    void* plugin_module; /* HMODULE of the plugin */
+    const NierFWFunctions* functions;
+} NierFWPluginInitParam;
+
+typedef bool (*NierFWPluginInitializeFn)(const NierFWPluginInitParam* param);
+typedef void (*NierFWPluginRequiredVersionFn)(NierFWPluginVersion* out);
 
 #ifdef __cplusplus
 }
