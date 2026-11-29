@@ -18,7 +18,7 @@ build_vs2022.bat
 
 Requires Visual Studio 2022 and CMake >= 3.28. See [CLAUDE.md](CLAUDE.md) for the architecture and options.
 
-Tests (no game launch needed): `powershell -ExecutionPolicy Bypass -File toolsun_all_tests.ps1`
+Tests (no game launch needed): `powershell -ExecutionPolicy Bypass -File tools\run_all_tests.ps1`
 
 ## Install
 

@@ -116,7 +116,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 
 ## Tests
 
-`powershell -ExecutionPolicy Bypass -File toolsun_all_tests.ps1` runs unit tests (`nierfw-tests`),
+`powershell -ExecutionPolicy Bypass -File tools\run_all_tests.ps1` runs unit tests (`nierfw-tests`),
 `nierfw-analyze --verify` against the installed exe and the smoke test (`tools/smoketest/run.ps1`:
 UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run it before every commit.
 
