@@ -180,6 +180,29 @@ Strategy& Strategy::deref() {
     });
 }
 
+Strategy& Strategy::int3_function_start(size_t max_back) {
+    return then(std::format("int3_start[{:#x}]", max_back), [max_back](uintptr_t a) -> std::optional<uintptr_t> {
+        const auto r = utility::scan_reverse(a, max_back, "CC CC CC");
+        return r ? std::optional<uintptr_t>{*r + 3} : std::nullopt;
+    });
+}
+
+Strategy& Strategy::expect(ptrdiff_t offset, std::string pattern) {
+    auto desc = std::format("expect({:+#x}, \"{}\")", offset, pattern);
+    return then(std::move(desc), [offset, pattern = std::move(pattern)](uintptr_t a) -> std::optional<uintptr_t> {
+        // Count the pattern's bytes to bound the scan to exactly that window.
+        size_t len = 0;
+        for (size_t i = 0; i < pattern.size(); ++i) {
+            if (pattern[i] != ' ' && (i == 0 || pattern[i - 1] == ' ')) {
+                ++len;
+            }
+        }
+        const auto at = a + offset;
+        const auto r = utility::scan(at, len, pattern);
+        return r && *r == at ? std::optional<uintptr_t>{a} : std::nullopt;
+    });
+}
+
 Strategy::Outcome Strategy::run(HMODULE module, const std::function<bool(uintptr_t, std::string&)>& check) const {
     std::vector<uintptr_t> candidates{};
 

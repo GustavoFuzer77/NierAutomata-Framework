@@ -1,0 +1,72 @@
+# NierFramework smoke test (no game needed).
+# Usage: powershell -ExecutionPolicy Bypass -File tools\smoketest\run.ps1 [-Config RelWithDebInfo]
+#
+# Runs nierfw-smoketest.exe (real window + D3D11 swapchain) with dinput8.dll loaded, UiSelfTest=1 (every
+# panel drawn every frame) and the example + test Lua scripts, then checks the framework log.
+# Exit code 0 = all checks passed.
+param([string]$Config = "RelWithDebInfo")
+
+$ErrorActionPreference = "Stop"
+$root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$bin = Join-Path $root "build\$Config"
+$exe = Join-Path $bin "nierfw-smoketest.exe"
+$dll = Join-Path $root "build\src\$Config\dinput8.dll"
+$fw = Join-Path $bin "nierframework"
+
+if (!(Test-Path $exe) -or !(Test-Path $dll)) { Write-Host "Build first ($Config)"; exit 2 }
+
+# Fresh nierframework/ folder next to the test exe
+if (Test-Path $fw) { Remove-Item -Recurse -Force $fw }
+New-Item -ItemType Directory -Force (Join-Path $fw "autorun") | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $fw "plugins") | Out-Null
+Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "autorun")
+Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
+$pluginDll = Join-Path $root "build\examples\example_plugin\$Config\example_plugin.dll"
+if (Test-Path $pluginDll) { Copy-Item $pluginDll (Join-Path $fw "plugins") }
+"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
+
+$p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
+$log = Get-Content (Join-Path $fw "log.txt") -Raw
+
+$failed = 0
+function Check([string]$what, [bool]$ok) {
+    if ($ok) { Write-Host "  PASS  $what" } else { Write-Host "  FAIL  $what"; $script:failed++ }
+}
+
+Write-Host "Smoke test ($Config)"
+Check "smoketest.exe exit code 0 (presents/resize/dinput)" ($p.ExitCode -eq 0)
+
+# Lines that must be present (regex)
+$required = @(
+    "D3D11 hooks installed",
+    "\[UI\] ImGui initialized",
+    "\[D3D11\] ResizeBuffers",
+    "\[Anchor\] Done:",
+    "\[Lua\] Loaded example\.lua",
+    "\[Lua\] Loaded zz_test_errors\.lua",
+    "\[Lua\] Failed to load zz_test_syntax\.lua",
+    "SMOKETEST get_player =\s+nil",
+    "SMOKETEST imgui outside draw_ui blocked =\s+true",
+    "zz_test_errors\.lua\] error in on_frame callback \(callback disabled\).*SMOKETEST intentional error"
+)
+if (Test-Path (Join-Path $fw "plugins\example_plugin.dll")) {
+    $required += "\[Plugin\] Loaded example_plugin\.dll"
+    $required += "\[example_plugin\] initialized"
+}
+foreach ($r in $required) { Check "log has /$r/" ($log -match $r) }
+
+# Lines that must never appear
+$forbidden = @(
+    "Exception in on_present",
+    "unexpected exception",
+    "\[UI\] .*failed",
+    "\[critical\]"
+)
+foreach ($f in $forbidden) { Check "log lacks /$f/" (-not ($log -match $f)) }
+
+if ($failed -gt 0) {
+    Write-Host "`n$failed check(s) failed. Log: $fw\log.txt"
+    exit 1
+}
+Write-Host "`nAll checks passed."
+exit 0

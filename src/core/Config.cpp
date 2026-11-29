@@ -18,5 +18,6 @@ void load() {
 
     g_settings.console = GetPrivateProfileIntW(L"General", L"Console", 0, ini.c_str()) != 0;
     g_settings.log_level = static_cast<int>(GetPrivateProfileIntW(L"General", L"LogLevel", 2, ini.c_str()));
+    g_settings.ui_self_test = GetPrivateProfileIntW(L"Debug", L"UiSelfTest", 0, ini.c_str()) != 0;
 }
 } // namespace nierfw::config

@@ -60,6 +60,34 @@ void register_all(core::AnchorResolver& r) {
                               .via(Strategy::string_ref("buddy_pascal").opcode(10, 0xE9).rip(1))
                               .via(Strategy::string_ref("buddy_pascal", true).add(4).opcode(10, 0xE9).rip(1));
 
+    // --- Game update ------------------------------------------------------------------------------
+    // FROM AutomataMP (não validado na build atual): src/mods/multiplayer/MidHooks.cpp get_on_update_function()
+    // pattern in the middle of the function, then back to the CC padding before it.
+    game_update = &r.add("GameUpdate", AnchorKind::Function, FROM_AMP)
+                       .via(Strategy::pattern("? 89 ? e8 00 00 00 ? 89 ? f0 00 00 00 ? ? ? e8 ? ? ? ? ? ? ? ? ? 00 00").int3_function_start(0x100))
+                       .via(Strategy::pattern("? 89 ? e8 00 00 00 ? 89 ? f0 00 00 00 ? ? ? e8 ? ? ? ? ? ? ? ? ? 00 00").function_start());
+
+    // --- Entity spawn ------------------------------------------------------------------------------
+    // FROM AutomataMP (não validado na build atual): sdk/EntityList.cpp get_spawn_entity_fn()
+    // xref to "MapInstance", then "lea rcx, [rip+this]" within 30 instructions immediately followed by
+    // "call spawn" (E8 at +7, rel32 at +8).
+    // On build 0x6AC89519 the FIRST reference to "MapInstance" is no longer the spawn call site
+    // (AutomataMP's exact lookup fails), so the primary tries every reference. The matching site
+    // (+0x836588) was checked by hand: params {name="MapInstance", model=0x00090001} in rdx,
+    // rcx = spawn `this`, call -> function that allocates the Entity and zeroes its +0x48 (behavior).
+    //
+    // Fallbacks (NierFramework reversing, build 0x6AC89519):
+    //   spawn: bytes inside the spawn function itself (allocation of the 0x78-byte record)
+    //     lea rcx,[rsi+0x90] / mov edx,0x78 / lea r9d,[rdx-0x76] / lea r8d,[rdx-0x58] / call
+    //   this:  another caller, right after the unique string "HapGravityAreaActionDummy":
+    //     lea rdx,[str] / lea rcx,[this] / call
+    entity_spawn = &r.add("EntitySpawn", AnchorKind::Function, FROM_AMP)
+                        .via(Strategy::string_ref("MapInstance", true).add(4).disasm(30, "48 8D 0D").expect(7, "E8").rip(8))
+                        .via(Strategy::pattern("48 8D 8E 90 00 00 00 BA 78 00 00 00 44 8D 4A 8A 44 8D 42 A8 E8").function_start());
+    entity_spawn_this = &r.add("EntitySpawnThis", AnchorKind::Global, FROM_AMP)
+                             .via(Strategy::string_ref("MapInstance", true).add(4).disasm(30, "48 8D 0D").expect(7, "E8").rip(3))
+                             .via(Strategy::string_ref("HapGravityAreaActionDummy", true).add(4).disasm(3, "48 8D 0D").rip(3));
+
     // --- VTables ---------------------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): class names used by sdk/Obj.hpp is<T>() checks.
     vtable_pl0000 = &r.resolve_by_rtti("vtable Pl0000", "class Pl0000", FROM_AMP);
@@ -68,5 +96,9 @@ void register_all(core::AnchorResolver& r) {
     // FROM AutomataMP (não validado na build atual): comment in sdk/CameraGame.cpp.
     // Also proves the class name used by the CameraGame rtti_object fallback exists.
     vtable_camera_game = &r.resolve_by_rtti("vtable cCameraGame", "class cCameraGame", FROM_AMP);
+    // FROM AutomataMP (não validado na build atual): class names checked by sdk/Obj.hpp / Behavior.hpp.
+    vtable_em_base = &r.resolve_by_rtti("vtable EmBase", "class EmBase", FROM_AMP);
+    vtable_npc = &r.resolve_by_rtti("vtable NPC", "class NPC", FROM_AMP);
+    vtable_ba_animal = &r.resolve_by_rtti("vtable BaAnimal", "class BaAnimal", FROM_AMP);
 }
 } // namespace nierfw::addresses

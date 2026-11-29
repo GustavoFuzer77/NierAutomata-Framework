@@ -1,9 +1,11 @@
 #include <imgui.h>
 
 #include "AnchorsPanel.hpp"
+#include "EntityExplorer.hpp"
 #include "LogConsole.hpp"
 #include "PlayerPanel.hpp"
 #include "ScriptsPanel.hpp"
+#include "core/Config.hpp"
 #include "core/Framework.hpp"
 #include "core/HookManager.hpp"
 #include "core/Version.hpp"
@@ -53,11 +55,31 @@ void draw_hooks_tab() {
 } // namespace
 
 void draw(bool menu_open) {
+    if (config::get().ui_self_test) {
+        // Smoke-test mode: every panel, every frame, each in its own window.
+        const std::pair<const char*, void (*)()> panels[] = {
+            {"selftest: General", &draw_general_tab},
+            {"selftest: Player", &draw_player_panel},
+            {"selftest: Entities", &draw_entity_explorer},
+            {"selftest: Scripts", &draw_scripts_panel},
+            {"selftest: Log", &draw_log_console},
+            {"selftest: Anchors", &draw_anchors_panel},
+            {"selftest: Hooks", &draw_hooks_tab},
+        };
+        for (const auto& [title, fn] : panels) {
+            if (ImGui::Begin(title)) {
+                fn();
+            }
+            ImGui::End();
+        }
+        return;
+    }
+
     if (!menu_open) {
         return;
     }
 
-    ImGui::SetNextWindowSize(ImVec2{560.0f, 420.0f}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2{720.0f, 560.0f}, ImGuiCond_FirstUseEver);
 
     if (ImGui::Begin("NierFramework")) {
         if (ImGui::BeginTabBar("tabs")) {
@@ -67,6 +89,10 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Player")) {
                 draw_player_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Entities")) {
+                draw_entity_explorer();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Scripts")) {

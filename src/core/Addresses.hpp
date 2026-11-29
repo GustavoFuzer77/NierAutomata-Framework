@@ -15,12 +15,18 @@ inline core::Anchor* script_functions{};      // ScriptFunction** (head of the s
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)
+inline core::Anchor* game_update{};        // per-frame game update (game thread); mid-hooked at entry
+inline core::Anchor* entity_spawn{};       // Entity*(void* this, const EntitySpawnParams*)
+inline core::Anchor* entity_spawn_this{};  // global object passed as `this` to entity_spawn
 
 // VTables (MSVC RTTI) used to identify object types at runtime
 inline core::Anchor* vtable_pl0000{};
 inline core::Anchor* vtable_cobj{};
 inline core::Anchor* vtable_behavior_app_base{};
 inline core::Anchor* vtable_camera_game{};
+inline core::Anchor* vtable_em_base{};
+inline core::Anchor* vtable_npc{};
+inline core::Anchor* vtable_ba_animal{};
 
 // Registers all anchors with the resolver (does not resolve them).
 void register_all(core::AnchorResolver& resolver);

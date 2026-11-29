@@ -59,6 +59,10 @@ public:
     Strategy& function_start();
     // Reads a pointer at the current address (SEH-checked).
     Strategy& deref();
+    // Walks back (up to max_back bytes) to the "CC CC CC" padding before a function; result = padding end.
+    Strategy& int3_function_start(size_t max_back = 0x100);
+    // Fails unless the bytes at (current + offset) match `pattern` (e.g. "E8" before a rel32 call).
+    Strategy& expect(ptrdiff_t offset, std::string pattern);
     // Arbitrary step.
     Strategy& then(std::string description, Step step);
 

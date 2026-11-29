@@ -23,6 +23,7 @@
 #include <utility/Scan.hpp>
 
 #include "core/Addresses.hpp"
+#include "sdk/Rtti.hpp"
 #include "core/AnchorResolver.hpp"
 
 #ifndef NIERFW_DEFAULT_GAME_EXE
@@ -91,7 +92,12 @@ static void print_disasm(HMODULE module, uintptr_t rva, size_t count) {
             target = std::format("   ; -> +0x{:X}", *disp - base);
         }
 
-        std::printf("+0x%llX  %-48s%s\n", static_cast<unsigned long long>(ip - base), text, target.c_str());
+        std::string bytes{};
+        for (uint32_t b = 0; b < insn->Length; ++b) {
+            bytes += std::format("{:02X} ", reinterpret_cast<const uint8_t*>(ip)[b]);
+        }
+
+        std::printf("+0x%llX  %-30s %-48s%s\n", static_cast<unsigned long long>(ip - base), bytes.c_str(), text, target.c_str());
         ip += insn->Length;
     }
 }
@@ -157,6 +163,25 @@ int wmain(int argc, wchar_t** argv) {
             report.winning_index >= 0 ? std::format("#{} {}", report.winning_index, report.winning_strategy).c_str() : "-");
     }
     std::printf("\nOK* = resolved by a fallback strategy\n");
+
+    // Class hierarchy (from RTTI) of every vtable anchor: validates the RTTI reader used in-game.
+    std::printf("\nRTTI hierarchy of vtable anchors:\n");
+    for (const auto& a : resolver.anchors()) {
+        if (a.kind() != nierfw::core::AnchorKind::VTable || !a.ok()) {
+            continue;
+        }
+        const auto info = nierfw::sdk::rtti::from_vtable(*a.get());
+        if (info == nullptr) {
+            std::printf("  %-24s <no RTTI>\n", a.name().c_str());
+            ++failed;
+            continue;
+        }
+        std::string chain{};
+        for (const auto& b : info->bases) {
+            chain += (chain.empty() ? "" : " : ") + b;
+        }
+        std::printf("  %-24s %s\n", a.name().c_str(), chain.c_str());
+    }
 
     if (verify) {
         // Every strategy on its own must find the same address as the resolved anchor.
