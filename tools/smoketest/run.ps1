@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force (Join-Path $fw "autorun") | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $fw "plugins") | Out-Null
 Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "autorun")
 Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
+Copy-Item (Join-Path $root "examples\lua\*.lua") (Join-Path $fw "autorun")
 foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll", "build\$Config\crash_plugin.dll")) {
     $path = Join-Path $root $plugin
     if (!(Test-Path $path)) { Write-Host "Missing $path (build first)"; exit 2 }
@@ -59,6 +60,7 @@ $required = @(
     "SMOKETEST get_player_entity =\s+nil",
     "SMOKETEST enemies =\s+0",
     "SMOKETEST on_input WM_KEYDOWN A",
+    "\[Lua:fly\.lua\] fly\.lua loaded",
     "\[Hook\] IDirectInput8::CreateDevice: inline hook at .* OK",
     "\[Input\] menu open: blocking game reads of GetAsyncKeyState",
     "\[Input\] menu open: blocking game reads of GetKeyState",
