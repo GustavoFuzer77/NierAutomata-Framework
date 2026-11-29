@@ -16,7 +16,11 @@ void draw_entity_list() {
     }
 
     const auto cap = sdk::EntityList::capacity();
-    ImGui::Text("Capacity: %llu", static_cast<unsigned long long>(cap.value_or(0)));
+    if (!cap) {
+        ImGui::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "EntityList unavailable");
+        return;
+    }
+    ImGui::Text("Capacity: %u  Live (game counter): %u", *cap, sdk::EntityList::count().value_or(0));
 
     constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable;
     if (!ImGui::BeginTable("entities", 4, flags, ImVec2{0, 260})) {

@@ -11,12 +11,15 @@
 namespace nierfw::sdk {
 // Global handle -> Entity table.
 //
-// Layout (each point validated on build 0x6AC89519 by the code the EntityList anchors match):
-//   [global-0x10] uint64 capacity   (initializer: mov qword [EntityList-0x10], 0x4000)
-//   [global]      Entry*  entries   (initializer: mov [EntityList], rax after allocating 0x40000 bytes)
+// Layout, validated on build 0x6AC89519 by disassembling the game code that uses it
+// (initializer +0x7464E0, lookup matched by the primary anchor, removal at +0x745E63):
+//   [global-0x10] uint32 capacity  (removal: cmp ecx, dword [EntityList-0x10]; initializer stores 0x4000)
+//   [global-0x0C] uint32 count     (removal: dec dword [EntityList-0xC]; initializer zeroes it)
+//   [global]      Entry* entries   (initializer: mov [EntityList], rax after allocating 0x40000 bytes)
 //   Entry = { uint32 handle; pad; Entity* entity } = 16 bytes
-//     (lookup code: shl rcx,4 / mov eax,[rcx] / xor eax,edx / test eax,0xFFFFFF00 / mov rax,[rcx+8])
-//   index of a handle = (handle >> 8) & 0xFFFF  (FROM AutomataMP (não validado na build atual))
+//     (lookup: shl rcx,4 / mov eax,[rcx] / xor eax,edx / test eax,0xFFFFFF00 / mov rax,[rcx+8])
+//   index of a handle = (uint16_t)(handle >> 8)  (removal: sar edi,8 / movzx ecx,di)
+// NOTE: AutomataMP read capacity+count as one value at -0x10; they are two uint32 fields.
 class EntityList {
 public:
     struct Entry {
@@ -29,7 +32,9 @@ public:
     // False until the EntityList anchor resolved and the game allocated the table.
     static bool available();
 
-    static std::optional<uint64_t> capacity();
+    static std::optional<uint32_t> capacity();
+    // Number of live entities, as tracked by the game.
+    static std::optional<uint32_t> count();
 
     // Same check the game does: the entry's handle must match in its upper 24 bits.
     static std::optional<Entity> get_by_handle(uint32_t handle);

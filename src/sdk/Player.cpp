@@ -30,6 +30,9 @@ std::optional<Player> Player::get() {
     if (!EntityList::available()) {
         return fail("EntityList not allocated yet");
     }
+    if (!EntityList::capacity()) {
+        return fail("EntityList capacity unreadable/invalid (layout changed?)");
+    }
 
     const auto handle = EntityList::current_player_handle();
     if (!handle) {

@@ -9,7 +9,7 @@
 namespace nierfw::sdk {
 namespace {
 // Upper bound for iteration, independent of what memory says (the game allocates 0x4000 entries).
-constexpr uint64_t MAX_CAPACITY = 0x10000;
+constexpr uint32_t MAX_CAPACITY = 0x10000; // index is 16 bits wide
 } // namespace
 
 std::optional<uintptr_t> EntityList::entries() {
@@ -26,17 +26,25 @@ bool EntityList::available() {
     return entries().has_value();
 }
 
-std::optional<uint64_t> EntityList::capacity() {
+std::optional<uint32_t> EntityList::capacity() {
     const auto global = addresses::entity_list != nullptr ? addresses::entity_list->get() : std::nullopt;
     if (!global) {
         return std::nullopt;
     }
 
-    const auto cap = mem::safe_read<uint64_t>(*global - 0x10);
+    const auto cap = mem::safe_read<uint32_t>(*global - 0x10);
     if (!cap || *cap == 0 || *cap > MAX_CAPACITY) {
         return std::nullopt;
     }
     return cap;
+}
+
+std::optional<uint32_t> EntityList::count() {
+    const auto global = addresses::entity_list != nullptr ? addresses::entity_list->get() : std::nullopt;
+    if (!global) {
+        return std::nullopt;
+    }
+    return mem::safe_read<uint32_t>(*global - 0xC);
 }
 
 std::optional<Entity> EntityList::get_by_handle(uint32_t handle) {
@@ -46,7 +54,6 @@ std::optional<Entity> EntityList::get_by_handle(uint32_t handle) {
         return std::nullopt;
     }
 
-    // FROM AutomataMP (não validado na build atual): index = (uint16_t)(handle >> 8)
     const uint64_t index = static_cast<uint16_t>(handle >> 8);
     if (index >= *cap) {
         return std::nullopt;
