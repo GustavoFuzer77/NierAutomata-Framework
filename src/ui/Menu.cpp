@@ -8,6 +8,8 @@
 #include "core/Config.hpp"
 #include "core/Framework.hpp"
 #include "core/GameThread.hpp"
+#include "core/ScriptFunctionTable.hpp"
+#include "sdk/ScriptFunctions.hpp"
 #include "core/HookManager.hpp"
 #include "core/Version.hpp"
 
@@ -38,6 +40,30 @@ void draw_general_tab() {
         static_cast<unsigned long long>(gt.updates));
     ImGui::Text("Present:    %.1f/s  tid %u", gt.present_rate, gt.present_tid);
     ImGui::Text("Spawns:     %llu    last tid %u", static_cast<unsigned long long>(gt.spawns), gt.spawn_tid);
+
+    // Script-function table (walked at most every 5 s).
+    static core::script_table::Summary summary{};
+    static double last = -10.0;
+    if (ImGui::GetTime() - last > 5.0) {
+        summary = core::script_table::summarize();
+        last = ImGui::GetTime();
+    }
+    ImGui::Separator();
+    if (!summary.available) {
+        ImGui::TextDisabled("Script functions: table unavailable");
+    } else {
+        ImGui::Text("Script functions: %zu nodes, %zu point into code, list %s", summary.nodes, summary.functions_in_code,
+            summary.cycle_closed ? "closed (circular)" : "NOT closed");
+    }
+    for (const auto& k : sdk::script::known()) {
+        const auto addr = sdk::script::address_of(k.name);
+        if (addr) {
+            ImGui::BulletText("%s  %s  -> +0x%llX", k.name, k.signature,
+                static_cast<unsigned long long>(*addr - (g_framework != nullptr ? g_framework->game_info().base : 0)));
+        } else {
+            ImGui::BulletText("%s  %s  -> not found", k.name, k.signature);
+        }
+    }
 }
 
 void draw_hooks_tab() {

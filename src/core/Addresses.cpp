@@ -8,6 +8,8 @@
 
 #include "Addresses.hpp"
 
+#include "ScriptFunctionTable.hpp"
+
 namespace nierfw::addresses {
 using core::AnchorKind;
 using core::Strategy;
@@ -87,6 +89,23 @@ void register_all(core::AnchorResolver& r) {
     entity_spawn_this = &r.add("EntitySpawnThis", AnchorKind::Global, FROM_AMP)
                              .via(Strategy::string_ref("MapInstance", true).add(4).disasm(30, "48 8D 0D").expect(7, "E8").rip(3))
                              .via(Strategy::string_ref("HapGravityAreaActionDummy", true).add(4).disasm(3, "48 8D 0D").rip(3));
+
+    // --- Entity terminate --------------------------------------------------------------------------
+    // FROM AutomataMP (não validado na build atual): src/mods/multiplayer/MidHooks.cpp get_entity_terminate_fn()
+    // script function "Behavior.terminate" -> first "jnz rel32" within 0x100 instructions -> its target.
+    // Runtime-only: the script-function table is filled by the game at startup.
+    // Fallback (heuristic): first "jmp rel32" instead, in case the compiler laid the tail call out differently.
+    // TODO(reversing): an independent fallback that doesn't depend on the script-function table.
+    const auto terminate_script_fn = [](HMODULE) {
+        std::vector<uintptr_t> out{};
+        if (const auto fn = core::script_table::find("Behavior.terminate"); fn) {
+            out.push_back(*fn);
+        }
+        return out;
+    };
+    entity_terminate = &r.add("EntityTerminate", AnchorKind::Function, FROM_AMP)
+                            .via(Strategy::custom("script fn \"Behavior.terminate\"", terminate_script_fn, true).disasm(0x100, "0F 85").rip(2))
+                            .via(Strategy::custom("script fn \"Behavior.terminate\"", terminate_script_fn, true).opcode(0x100, 0xE9).rip(1));
 
     // --- VTables ---------------------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): class names used by sdk/Obj.hpp is<T>() checks.

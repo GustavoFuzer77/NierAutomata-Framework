@@ -135,6 +135,12 @@ Strategy Strategy::rtti_object(std::string type_name) {
     return s;
 }
 
+Strategy Strategy::custom(std::string description, Source source, bool runtime_only) {
+    Strategy s{std::move(description), std::move(source)};
+    s.m_runtime_only = runtime_only;
+    return s;
+}
+
 Strategy& Strategy::then(std::string description, Step step) {
     m_description += " -> " + description;
     m_steps.emplace_back(std::move(description), std::move(step));

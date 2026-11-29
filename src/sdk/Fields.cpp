@@ -6,6 +6,7 @@
 #include "EntityList.hpp"
 #include "Math.hpp"
 #include "Offsets.hpp"
+#include "ScriptFunctions.hpp"
 
 #include "Fields.hpp"
 
@@ -34,6 +35,17 @@ std::optional<bool> check_handle(uintptr_t, uintptr_t object) {
     return EntityList::get_by_handle(*h).has_value();
 }
 
+// health must equal what the game's own getHp script function returned (last game-thread sample).
+std::optional<bool> check_health(uintptr_t entity, uintptr_t object) {
+    const auto handle = Entity{entity}.handle();
+    const auto sample = handle ? script::last_hp(*handle) : std::nullopt;
+    const auto field = mem::safe_read<uint32_t>(object + offsets::BehaviorAppBase::health);
+    if (!sample || !field) {
+        return std::nullopt;
+    }
+    return static_cast<int64_t>(*field) == sample->hp;
+}
+
 const std::vector<Def> g_fields = {
     {"cModel", "position", offsets::cModel::position, Type::Vec4, Status::Unverified, AMP},
     {"cModel", "facing", offsets::cModel::facing, Type::F32, Status::Unverified, AMP},
@@ -44,7 +56,8 @@ const std::vector<Def> g_fields = {
     {"cObj", "entity", offsets::cObj::entity, Type::Ptr, Status::Unverified, "FROM AutomataMP; self-check: must equal the owning Entity",
         &check_entity_backpointer},
 
-    {"BehaviorAppBase", "health", offsets::BehaviorAppBase::health, Type::U32, Status::Unverified, AMP},
+    {"BehaviorAppBase", "health", offsets::BehaviorAppBase::health, Type::U32, Status::Unverified,
+        "FROM AutomataMP; self-check: equals getHp() called on the game thread", &check_health},
     {"BehaviorAppBase", "anim_spd_rate", offsets::BehaviorAppBase::anim_spd_rate, Type::F32, Status::Unverified, AMP},
 
     {"Pl0000", "held_flags", offsets::Pl0000::held_flags, Type::U32, Status::Unverified, AMP},

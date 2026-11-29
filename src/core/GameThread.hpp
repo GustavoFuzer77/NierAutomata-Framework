@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 namespace nierfw::core::game_thread {
 // Where EventBus::on_update comes from.
@@ -29,6 +30,10 @@ void on_present();
 
 // True on the thread that runs game logic (as determined above). False while undetermined.
 bool is_game_thread();
+
+// Queues fn to run on the game thread at the start of the next game tick (before on_update
+// subscribers). Thread-safe. Tasks are dropped (not run) if no tick source is ever found.
+void run_on_game_thread(std::function<void()> fn);
 
 Stats stats();
 } // namespace nierfw::core::game_thread

@@ -1,6 +1,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <vector>
 
 #include <Windows.h>
 
@@ -33,6 +34,30 @@ double g_update_rate{}, g_present_rate{};
 
 safetyhook::InlineHook* g_spawn_hook{};
 
+std::mutex g_tasks_mutex{};
+std::vector<std::function<void()>> g_tasks{};
+constexpr size_t MAX_PENDING_TASKS = 4096;
+
+// One game tick: queued tasks first, then on_update subscribers. Runs on the game thread.
+void game_tick() {
+    std::vector<std::function<void()>> tasks{};
+    {
+        std::scoped_lock _{g_tasks_mutex};
+        tasks.swap(g_tasks);
+    }
+    for (auto& t : tasks) {
+        try {
+            t();
+        } catch (const std::exception& e) {
+            spdlog::error("[GameThread] queued task threw: {}", e.what());
+        } catch (...) {
+            spdlog::error("[GameThread] queued task threw an unknown exception");
+        }
+    }
+
+    EventBus::get().dispatch_update();
+}
+
 void on_game_update(safetyhook::Context&) {
     const auto tid = GetCurrentThreadId();
     const auto prev = g_update_tid.exchange(tid);
@@ -42,7 +67,7 @@ void on_game_update(safetyhook::Context&) {
     ++g_updates;
 
     if (g_source.load(std::memory_order_relaxed) == TickSource::GameUpdate) {
-        EventBus::get().dispatch_update();
+        game_tick();
     }
 }
 
@@ -112,6 +137,17 @@ void install_hooks() {
         spdlog::warn("[GameThread] GameUpdate anchor unavailable: on_update will rely on the Present fallback");
     }
 
+    if (addresses::entity_terminate != nullptr && addresses::entity_terminate->ok()) {
+        // FROM AutomataMP: rcx = Entity* being terminated.
+        hooks.create_mid("EntityTerminate", reinterpret_cast<void*>(*addresses::entity_terminate->get()), [](safetyhook::Context& ctx) {
+            const auto entity = static_cast<uintptr_t>(ctx.rcx);
+            const auto handle = sdk::Entity{entity}.handle().value_or(0);
+            EventBus::get().dispatch_entity_destroy(handle, entity);
+        });
+    } else {
+        spdlog::warn("[GameThread] EntityTerminate anchor unavailable: on_entity_destroy disabled");
+    }
+
     if (addresses::entity_spawn != nullptr && addresses::entity_spawn->ok()) {
         g_spawn_hook = hooks.create_inline("EntitySpawn", reinterpret_cast<void*>(*addresses::entity_spawn->get()),
             reinterpret_cast<void*>(&entity_spawn_hook));
@@ -128,7 +164,7 @@ void on_present() {
     ++g_presents;
 
     if (g_source.load(std::memory_order_relaxed) == TickSource::Present) {
-        EventBus::get().dispatch_update();
+        game_tick();
     }
 
     const auto now = Clock::now();
@@ -147,6 +183,14 @@ void on_present() {
     window_start = now;
 
     decide_source();
+}
+
+void run_on_game_thread(std::function<void()> fn) {
+    std::scoped_lock _{g_tasks_mutex};
+    if (g_tasks.size() >= MAX_PENDING_TASKS) {
+        return; // no tick source: don't grow forever
+    }
+    g_tasks.push_back(std::move(fn));
 }
 
 bool is_game_thread() {

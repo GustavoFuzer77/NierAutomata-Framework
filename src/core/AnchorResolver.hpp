@@ -46,6 +46,8 @@ public:
     // Runtime-only: the vtable pointer is written by the object's static constructor, so this can't
     // work against the exe on disk (nierfw-analyze skips it).
     static Strategy rtti_object(std::string type_name);
+    // Arbitrary source (e.g. something only available at runtime, like the script-function table).
+    static Strategy custom(std::string description, Source source, bool runtime_only);
 
     // --- Steps ---------------------------------------------------------------------------------
     Strategy& add(ptrdiff_t offset);

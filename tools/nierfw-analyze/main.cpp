@@ -155,14 +155,20 @@ int wmain(int argc, wchar_t** argv) {
     for (const auto& a : resolver.anchors()) {
         const auto report = a.report();
         const auto addr = a.get();
-        failed += a.ok() ? 0 : 1;
 
-        const char* status = !a.ok() ? "FAILED" : (report.winning_index == 0 ? "OK" : "OK*");
+        // Anchors whose every strategy needs the running game can't be checked offline.
+        bool runtime_only = a.strategy_count() > 0;
+        for (size_t i = 0; i < a.strategy_count(); ++i) {
+            runtime_only = runtime_only && a.strategy(i).runtime_only();
+        }
+        failed += (a.ok() || runtime_only) ? 0 : 1;
+
+        const char* status = runtime_only && !a.ok() ? "RUNTIME" : (!a.ok() ? "FAILED" : (report.winning_index == 0 ? "OK" : "OK*"));
         std::printf("%-8s %-26s %-9s %-12s %s\n", status, a.name().c_str(), nierfw::core::to_string(a.kind()),
             addr ? std::format("+0x{:X}", *addr - reinterpret_cast<uintptr_t>(module)).c_str() : "-",
             report.winning_index >= 0 ? std::format("#{} {}", report.winning_index, report.winning_strategy).c_str() : "-");
     }
-    std::printf("\nOK* = resolved by a fallback strategy\n");
+    std::printf("\nOK* = resolved by a fallback strategy, RUNTIME = needs the running game (not checked offline)\n");
 
     // Class hierarchy (from RTTI) of every vtable anchor: validates the RTTI reader used in-game.
     std::printf("\nRTTI hierarchy of vtable anchors:\n");

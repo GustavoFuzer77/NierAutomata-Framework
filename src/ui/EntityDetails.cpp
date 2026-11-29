@@ -3,7 +3,9 @@
 #include <imgui.h>
 
 #include "sdk/EntityList.hpp"
+#include "core/GameThread.hpp"
 #include "sdk/Fields.hpp"
+#include "sdk/ScriptFunctions.hpp"
 #include "sdk/Rtti.hpp"
 
 #include "EntityDetails.hpp"
@@ -38,6 +40,17 @@ bool draw_entity_details(uint32_t handle) {
         chain += (chain.empty() ? "" : " : ") + b;
     }
     ImGui::TextWrapped("Class: %s", chain.c_str());
+
+    // HP through the game's own script functions (executed on the game thread, sampled here).
+    if (sdk::rtti::derives_from(*info, "BehaviorAppBase")) {
+        sdk::script::request_hp(handle);
+        if (const auto hp = sdk::script::last_hp(handle); hp) {
+            ImGui::Text("getHp() / getHpMax(): %d / %d", hp->hp, hp->hp_max);
+        } else {
+            ImGui::TextDisabled("getHp(): waiting for the game thread (tick source: %s)",
+                core::game_thread::to_string(core::game_thread::stats().source));
+        }
+    }
 
     // Known fields of every class in the hierarchy, base classes first.
     constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit;

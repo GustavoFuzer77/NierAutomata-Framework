@@ -18,6 +18,7 @@ inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)
 inline core::Anchor* game_update{};        // per-frame game update (game thread); mid-hooked at entry
 inline core::Anchor* entity_spawn{};       // Entity*(void* this, const EntitySpawnParams*)
 inline core::Anchor* entity_spawn_this{};  // global object passed as `this` to entity_spawn
+inline core::Anchor* entity_terminate{};   // void(Entity*) -- mid-hooked for on_entity_destroy
 
 // VTables (MSVC RTTI) used to identify object types at runtime
 inline core::Anchor* vtable_pl0000{};
