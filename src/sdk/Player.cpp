@@ -59,11 +59,11 @@ std::optional<Player> Player::get() {
 }
 
 std::optional<Vector4f> Player::position() const {
-    return mem::safe_read<Vector4f>(m_behavior + OFFSET_POSITION);
+    return pl().position();
 }
 
 std::optional<float> Player::facing() const {
-    return mem::safe_read<float>(m_behavior + OFFSET_FACING);
+    return pl().facing();
 }
 
 const char* player_unavailable_reason() {

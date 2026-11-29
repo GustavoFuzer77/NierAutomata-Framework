@@ -1,0 +1,75 @@
+// Typed, non-owning wrappers over engine objects (mirror of the RTTI hierarchy).
+// Offsets: sdk/Offsets.hpp (ported from AutomataMP, MIT, (c) 2022 praydog).
+//
+// A wrapper can only be created through from()/cast(), which checks the object's RTTI derives from the
+// class, so field reads are never done on an object of the wrong type. Every read is SEH-checked.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+#include "Entity.hpp"
+#include "Math.hpp"
+
+namespace nierfw::sdk {
+class Model {
+public:
+    static constexpr std::string_view CLASS = "cModel";
+
+    // Behavior object of the entity, if it derives from T::CLASS.
+    template <typename T> static std::optional<T> cast_behavior(const Entity& entity) {
+        const auto b = entity.behavior();
+        if (!b || !is_a(*b, T::CLASS)) {
+            return std::nullopt;
+        }
+        return T{*b};
+    }
+
+    explicit Model(uintptr_t address)
+        : m_address{address} {}
+
+    uintptr_t address() const { return m_address; }
+
+    std::optional<Vector4f> position() const;
+    std::optional<float> facing() const;
+
+protected:
+    static bool is_a(uintptr_t object, std::string_view class_name);
+
+    uintptr_t m_address{};
+};
+
+class Obj : public Model {
+public:
+    static constexpr std::string_view CLASS = "cObj";
+    using Model::Model;
+
+    std::optional<uintptr_t> entity() const; // back-pointer to the owning Entity
+    std::optional<uint32_t> model_index() const;
+};
+
+class BehaviorAppBase : public Obj {
+public:
+    static constexpr std::string_view CLASS = "BehaviorAppBase";
+    using Obj::Obj;
+
+    // Raw field read. Prefer the game's own getHp script function (sdk/ScriptFunctions) when on the game thread.
+    std::optional<uint32_t> health_field() const;
+};
+
+class Pl0000 : public BehaviorAppBase {
+public:
+    static constexpr std::string_view CLASS = "Pl0000";
+    using BehaviorAppBase::BehaviorAppBase;
+
+    std::optional<float> speed() const;
+    std::optional<uint32_t> buddy_handle() const;
+};
+
+class EmBase : public BehaviorAppBase {
+public:
+    static constexpr std::string_view CLASS = "EmBase";
+    using BehaviorAppBase::BehaviorAppBase;
+};
+} // namespace nierfw::sdk

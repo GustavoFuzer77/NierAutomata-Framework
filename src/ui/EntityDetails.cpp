@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include "sdk/EntityList.hpp"
+#include "sdk/Fields.hpp"
 #include "sdk/Rtti.hpp"
 
 #include "EntityDetails.hpp"
@@ -37,6 +38,57 @@ bool draw_entity_details(uint32_t handle) {
         chain += (chain.empty() ? "" : " : ") + b;
     }
     ImGui::TextWrapped("Class: %s", chain.c_str());
+
+    // Known fields of every class in the hierarchy, base classes first.
+    constexpr auto flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders | ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit;
+    if (!ImGui::BeginTable("fields", 6, flags)) {
+        return true;
+    }
+
+    ImGui::TableSetupColumn("Class");
+    ImGui::TableSetupColumn("Field");
+    ImGui::TableSetupColumn("Offset");
+    ImGui::TableSetupColumn("Type");
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Status");
+    ImGui::TableHeadersRow();
+
+    for (auto it = info->bases.rbegin(); it != info->bases.rend(); ++it) {
+        for (const auto* f : sdk::fields::for_class(*it)) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(f->owner);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(f->name);
+            ImGui::TableNextColumn();
+            ImGui::Text("+0x%X", f->offset);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(sdk::fields::to_string(f->type));
+            ImGui::TableNextColumn();
+            const auto value = sdk::fields::read_formatted(*f, *behavior);
+            if (value) {
+                ImGui::TextUnformatted(value->c_str());
+            } else {
+                ImGui::TextDisabled("unreadable");
+            }
+
+            ImGui::TableNextColumn();
+            const auto check = f->check != nullptr ? f->check(ent->address(), *behavior) : std::nullopt;
+            if (check.has_value()) {
+                ImGui::TextColored(*check ? ImVec4{0.4f, 1.0f, 0.4f, 1.0f} : ImVec4{1.0f, 0.4f, 0.4f, 1.0f},
+                    *check ? "self-check OK" : "self-check FAIL");
+            } else if (f->status == sdk::fields::Status::Validated) {
+                ImGui::TextColored(ImVec4{0.4f, 1.0f, 0.4f, 1.0f}, "validated");
+            } else {
+                ImGui::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "unverified");
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s", f->note);
+            }
+        }
+    }
+
+    ImGui::EndTable();
     return true;
 }
 } // namespace nierfw::ui
