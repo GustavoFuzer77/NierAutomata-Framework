@@ -23,7 +23,7 @@ Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "a
 Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
 $pluginDll = Join-Path $root "build\examples\example_plugin\$Config\example_plugin.dll"
 if (Test-Path $pluginDll) { Copy-Item $pluginDll (Join-Path $fw "plugins") }
-"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
+"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
 $p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
 $log = Get-Content (Join-Path $fw "log.txt") -Raw
@@ -42,6 +42,7 @@ $required = @(
     "\[UI\] ImGui initialized",
     "\[D3D11\] ResizeBuffers",
     "\[Anchor\] Done:",
+    "\[GameThread\] tick source: None -> Present",
     "\[Lua\] Loaded example\.lua",
     "\[Lua\] Loaded zz_test_errors\.lua",
     "\[Lua\] Failed to load zz_test_syntax\.lua",

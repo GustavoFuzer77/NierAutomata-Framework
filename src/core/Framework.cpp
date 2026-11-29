@@ -7,6 +7,7 @@
 #include "Addresses.hpp"
 #include "AnchorResolver.hpp"
 #include "Config.hpp"
+#include "GameThread.hpp"
 #include "Log.hpp"
 #include "Paths.hpp"
 #include "Version.hpp"
@@ -54,7 +55,10 @@ Framework::Framework(HMODULE self)
     ui::install_cursor_hooks();
 
     // Lua runs only on the render thread, once per frame of the game's own swapchain, before the UI.
-    ui::set_on_frame([] { lua::ScriptRunner::get().on_frame(); });
+    ui::set_on_frame([] {
+        core::game_thread::on_present();
+        lua::ScriptRunner::get().on_frame();
+    });
 
     m_d3d11_hooked = loader::install_d3d11_hook(loader::D3D11Callbacks{
         .on_present = &on_present,
@@ -80,6 +84,9 @@ void Framework::late_init() {
     }
 
     anchors.resolve_all(GetModuleHandleW(nullptr));
+
+    // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
+    core::game_thread::install_hooks();
 }
 
 void Framework::read_game_info() {

@@ -7,6 +7,7 @@
 #include "ScriptsPanel.hpp"
 #include "core/Config.hpp"
 #include "core/Framework.hpp"
+#include "core/GameThread.hpp"
 #include "core/HookManager.hpp"
 #include "core/Version.hpp"
 
@@ -28,6 +29,15 @@ void draw_general_tab() {
 
     ImGui::Separator();
     ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+
+    // Game-thread diagnostics: which thread runs game logic and where on_update comes from.
+    ImGui::Separator();
+    const auto gt = core::game_thread::stats();
+    ImGui::Text("Tick source: %s   (game thread id: %u)", core::game_thread::to_string(gt.source), gt.game_tid);
+    ImGui::Text("GameUpdate: %.1f/s  tid %u%s  (total %llu)", gt.update_rate, gt.update_tid, gt.update_tid_stable ? "" : " [varies]",
+        static_cast<unsigned long long>(gt.updates));
+    ImGui::Text("Present:    %.1f/s  tid %u", gt.present_rate, gt.present_tid);
+    ImGui::Text("Spawns:     %llu    last tid %u", static_cast<unsigned long long>(gt.spawns), gt.spawn_tid);
 }
 
 void draw_hooks_tab() {
