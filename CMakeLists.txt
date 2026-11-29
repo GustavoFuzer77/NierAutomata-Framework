@@ -32,9 +32,7 @@ include(cmake/Dependencies.cmake)
 
 add_subdirectory(src)
 
-if(NIERFW_WITH_TRITON)
-    add_subdirectory(tools/nierfw-analyze)
-endif()
+add_subdirectory(tools/nierfw-analyze)
 
 # Loader smoke test (runs dinput8.dll outside the game). Not deployed.
 add_executable(nierfw-smoketest tools/smoketest/main.cpp)

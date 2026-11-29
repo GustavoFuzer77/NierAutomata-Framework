@@ -1,0 +1,27 @@
+#pragma once
+
+#include "AnchorResolver.hpp"
+
+// Central registry of every game address the framework uses. Nothing here is a hardcoded offset:
+// each entry is an anchor (string xref / pattern / RTTI) resolved at runtime, with fallbacks.
+// Pointers stay null until resolution finishes; failed anchors stay null forever (features using
+// them must check and disable themselves).
+namespace nierfw::addresses {
+// Globals
+inline core::Anchor* entity_list{};           // EntityList** (pointer to the global EntityList pointer)
+inline core::Anchor* current_player_handle{}; // uint32_t* handle of the controlled entity
+inline core::Anchor* camera_game{};           // CameraGame* (global instance)
+inline core::Anchor* script_functions{};      // ScriptFunction** (head of the script-function list)
+
+// Functions
+inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)
+
+// VTables (MSVC RTTI) used to identify object types at runtime
+inline core::Anchor* vtable_pl0000{};
+inline core::Anchor* vtable_cobj{};
+inline core::Anchor* vtable_behavior_app_base{};
+inline core::Anchor* vtable_camera_game{};
+
+// Registers all anchors with the resolver (does not resolve them).
+void register_all(core::AnchorResolver& resolver);
+} // namespace nierfw::addresses

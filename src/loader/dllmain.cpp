@@ -8,6 +8,7 @@
 namespace {
 DWORD WINAPI startup_thread(LPVOID param) {
     nierfw::g_framework = new nierfw::Framework{static_cast<HMODULE>(param)};
+    nierfw::g_framework->late_init();
     return 0;
 }
 } // namespace

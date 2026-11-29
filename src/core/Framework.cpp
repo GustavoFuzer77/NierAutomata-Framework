@@ -4,6 +4,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "Addresses.hpp"
+#include "AnchorResolver.hpp"
 #include "Config.hpp"
 #include "Log.hpp"
 #include "Paths.hpp"
@@ -15,6 +17,20 @@
 #include "Framework.hpp"
 
 namespace nierfw {
+namespace {
+HANDLE g_first_present_event{};
+
+void on_present(IDXGISwapChain* swapchain) {
+    static bool signaled = false;
+    if (!signaled) {
+        signaled = true;
+        SetEvent(g_first_present_event);
+    }
+
+    ui::on_present(swapchain);
+}
+} // namespace
+
 Framework::Framework(HMODULE self)
     : m_self{self} {
     config::load();
@@ -29,10 +45,15 @@ Framework::Framework(HMODULE self)
         spdlog::error("Failed to load System32\\dinput8.dll");
     }
 
+    g_first_present_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+
+    auto& anchors = core::AnchorResolver::get();
+    addresses::register_all(anchors);
+
     ui::install_cursor_hooks();
 
     m_d3d11_hooked = loader::install_d3d11_hook(loader::D3D11Callbacks{
-        .on_present = &ui::on_present,
+        .on_present = &on_present,
         .on_pre_resize = &ui::on_pre_resize,
         .on_post_resize = &ui::on_post_resize,
     });
@@ -42,6 +63,19 @@ Framework::Framework(HMODULE self)
     } else {
         spdlog::error("D3D11 hook failed: UI disabled (the game keeps running)");
     }
+}
+
+void Framework::late_init() {
+    auto& anchors = core::AnchorResolver::get();
+
+    // Resolve anchors once the game is actually rendering: by then the executable is fully
+    // initialized (any startup unpacking done) and scanning here doesn't stall the render thread.
+    const DWORD wait = m_d3d11_hooked ? WaitForSingleObject(g_first_present_event, 60'000) : WAIT_TIMEOUT;
+    if (wait != WAIT_OBJECT_0) {
+        spdlog::warn("No Present seen yet, resolving anchors anyway");
+    }
+
+    anchors.resolve_all(GetModuleHandleW(nullptr));
 }
 
 void Framework::read_game_info() {

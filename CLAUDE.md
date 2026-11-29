@@ -17,7 +17,7 @@ hardcoded offsets.
 6. **Game**: NieRAutomata.exe
 
 Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-only clone, gitignored, not built),
-`tools/nierfw-analyze` (offline anchor validator, only with `NIERFW_WITH_TRITON=ON`),
+`tools/nierfw-analyze` (offline anchor validator + reversing helper, always built; Triton extras optional),
 `data/nierframework/` (files deployed next to the game exe).
 
 ## Hard rules
@@ -25,6 +25,7 @@ Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-onl
 - **Never invent offsets, addresses, class names or game strings.** Anything taken from AutomataMP is marked
   `// FROM AutomataMP (não validado na build atual)`. Anything unknown is `// TODO(reversing): ...`. Never guess.
 - Every anchor has at least one fallback strategy and fails with a clear log line instead of crashing.
+  A fallback must be validated with `nierfw-analyze --verify` (it must find the SAME address as the primary).
   Features that depend on a failed anchor disable themselves.
 - Game pointers are read with checks (`nierfw::mem::safe_read` / SEH), never dereferenced blindly.
 - Lua callbacks run only on the game/render thread (inside Present). Other threads must marshal work there.
@@ -56,7 +57,7 @@ Options:
 - `NIERFW_DEPLOY` (ON): post-build copy into `NIERFW_GAME_DIR` via `cmake/Deploy.cmake`
   (always refreshes `dinput8.dll` + `autorun/`; `config.ini` only if missing, to keep user edits)
 - `NIERFW_GAME_DIR` (default `C:/Program Files (x86)/Steam/steamapps/common/NieRAutomata`)
-- `NIERFW_WITH_TRITON` (OFF): Triton-backed analysis and `tools/nierfw-analyze` (needs z3/capstone/boost, e.g. via vcpkg)
+- `NIERFW_WITH_TRITON` (OFF): Triton-backed extras for the resolver/analyzer (not implemented yet; needs z3/capstone/boost, e.g. via vcpkg)
 
 ## Install
 
@@ -74,3 +75,18 @@ or build with `-DNIERFW_DEPLOY=ON`. Uninstall by deleting `dinput8.dll` and `nie
 `build/<Config>/nierfw-smoketest.exe <path\to\dinput8.dll>` creates a window + D3D11 swapchain, loads the DLL,
 presents 240 frames with one ResizeBuffers and calls DirectInput8Create through the proxy. Exit code 0 = OK.
 The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after loader/UI changes, before testing in-game.
+
+## Anchors (src/core/AnchorResolver, src/core/Addresses.cpp)
+
+- Every game address is an `Anchor` registered in `addresses::register_all()` with >= 2 `Strategy`s
+  (primary first). A strategy = source (`string_ref`, `pattern`, `rtti_vtable`, `rtti_object`) + steps
+  (`add`, `rip`, `disasm`, `opcode`, `function_start`, `deref`). The anchor kind (function/global/vtable)
+  adds a sanity check on the final address (section permissions / RTTI locator).
+- `pattern` sources run every match and require consensus (ambiguous patterns fail instead of guessing).
+- Anchors are resolved on the init thread after the first Present; the "Anchors" ImGui tab shows
+  status, RVA and which strategy won (`OK*` = a fallback won) and can re-verify every strategy in-game.
+- `nierfw-analyze.exe [--verify] [exe]`: resolves all anchors against the exe on disk (no game code runs).
+  `--verify` runs each strategy alone and fails on any disagreement. `rtti_object` is runtime-only (skipped).
+- Reversing helpers: `nierfw-analyze --xrefs <rva>` (references + strings of the referencing functions,
+  with occurrence/ref counts) and `--disasm <rva> <count>`. Use them to build new fallbacks from the binary.
+- Run `nierfw-analyze --verify` after any change to Addresses.cpp and after every game update.

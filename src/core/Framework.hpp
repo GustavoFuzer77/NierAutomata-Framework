@@ -17,6 +17,8 @@ struct GameInfo {
 class Framework {
 public:
     explicit Framework(HMODULE self);
+    // Blocking part of init (waits for the first Present, resolves anchors). Runs on the init thread.
+    void late_init();
 
     HMODULE self_module() const { return m_self; }
     const GameInfo& game_info() const { return m_game; }

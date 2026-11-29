@@ -2,7 +2,7 @@
 CompileFlags:
   Add:
     - --target=x86_64-pc-windows-msvc
-    - -std=c++20
+    - -std=c++23
     - -fms-extensions
     - -fms-compatibility
     - -DNOMINMAX

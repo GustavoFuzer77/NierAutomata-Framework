@@ -1,5 +1,6 @@
 #include <imgui.h>
 
+#include "AnchorsPanel.hpp"
 #include "LogConsole.hpp"
 #include "core/Framework.hpp"
 #include "core/HookManager.hpp"
@@ -64,6 +65,10 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Log")) {
                 draw_log_console();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Anchors")) {
+                draw_anchors_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Hooks")) {

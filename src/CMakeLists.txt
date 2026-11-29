@@ -32,7 +32,7 @@ target_link_libraries(nierframework PRIVATE
 
 if(MSVC)
     # /EHa so try/catch(...) and SEH interoperate when reading game memory.
-    target_compile_options(nierframework PRIVATE /EHa /W4 /permissive- /bigobj)
+    target_compile_options(nierframework PRIVATE /EHa /W4 /permissive- /bigobj /external:anglebrackets /external:W0)
 endif()
 
 # --- Deploy: copy the DLL and the nierframework/ data folder into the game dir ---
