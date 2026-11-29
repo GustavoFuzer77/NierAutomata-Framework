@@ -1,0 +1,7 @@
+/build*/
+/out/
+/reference/
+.vs/
+*.user
+CMakeUserPresets.json
+/.clangd

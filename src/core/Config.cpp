@@ -1,0 +1,22 @@
+#include <Windows.h>
+
+#include "Paths.hpp"
+
+#include "Config.hpp"
+
+namespace nierfw::config {
+namespace {
+Settings g_settings{};
+}
+
+const Settings& get() {
+    return g_settings;
+}
+
+void load() {
+    const auto ini = (paths::framework_dir() / L"config.ini").wstring();
+
+    g_settings.console = GetPrivateProfileIntW(L"General", L"Console", 0, ini.c_str()) != 0;
+    g_settings.log_level = static_cast<int>(GetPrivateProfileIntW(L"General", L"LogLevel", 2, ini.c_str()));
+}
+} // namespace nierfw::config

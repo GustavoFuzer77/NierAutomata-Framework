@@ -1,0 +1,10 @@
+; Exports mirrored from C:\Windows\System32\dinput8.dll (verified with dumpbin /exports).
+; Each one forwards to the real system DLL (see Dinput8Proxy.cpp).
+LIBRARY dinput8
+EXPORTS
+    DirectInput8Create  = nierfw_DirectInput8Create  @1
+    DllCanUnloadNow     = nierfw_DllCanUnloadNow     @2 PRIVATE
+    DllGetClassObject   = nierfw_DllGetClassObject   @3 PRIVATE
+    DllRegisterServer   = nierfw_DllRegisterServer   @4 PRIVATE
+    DllUnregisterServer = nierfw_DllUnregisterServer @5 PRIVATE
+    GetdfDIJoystick     = nierfw_GetdfDIJoystick     @6

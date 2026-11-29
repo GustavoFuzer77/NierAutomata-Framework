@@ -1,0 +1,75 @@
+# NierFramework
+
+Modding framework for NieR:Automata (Steam, current version, x64, DX11), in the style of REFramework:
+a proxy `dinput8.dll` that exposes the engine to modders through Lua and a C API.
+PlatinumGames' engine has no reflection, so the SDK (structs, offsets, functions) is reversed by hand
+and game addresses are found **at runtime via anchors** (strings, xrefs, MSVC RTTI, patterns), never
+hardcoded offsets.
+
+## Architecture (each layer only calls the one below)
+
+1. **Mods**: Lua scripts in `nierframework/autorun/*.lua`, native plugin DLLs
+2. **Public API**: Lua 5.4 + sol2 (`src/api/lua/`), C API (`include/nierframework/API.h`, stable ABI), ImGui UI (`src/ui/`)
+3. **Core** (`src/core/`): HookManager (SafetyHook inline + mid), AnchorResolver (kananlib; Triton optional),
+   Addresses (central anchor registry), EventBus (on_frame, on_entity_spawn, on_entity_update, on_input), Log
+4. **Reversed SDK** (`src/sdk/`): Entity, EntityList, Player, Pod, Enemy (base: AutomataMP)
+5. **Loader** (`src/loader/`): dinput8 proxy (forwards to System32\dinput8.dll), DX11 Present/ResizeBuffers hook
+6. **Game**: NieRAutomata.exe
+
+Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-only clone, gitignored, not built),
+`tools/nierfw-analyze` (offline anchor validator, only with `NIERFW_WITH_TRITON=ON`),
+`data/nierframework/` (files deployed next to the game exe).
+
+## Hard rules
+
+- **Never invent offsets, addresses, class names or game strings.** Anything taken from AutomataMP is marked
+  `// FROM AutomataMP (não validado na build atual)`. Anything unknown is `// TODO(reversing): ...`. Never guess.
+- Every anchor has at least one fallback strategy and fails with a clear log line instead of crashing.
+  Features that depend on a failed anchor disable themselves.
+- Game pointers are read with checks (`nierfw::mem::safe_read` / SEH), never dereferenced blindly.
+- Lua callbacks run only on the game/render thread (inside Present). Other threads must marshal work there.
+- Never read or redistribute game asset files; runtime memory only.
+- Ported AutomataMP code keeps the MIT notice at the top of the file; list new third-party code in `THIRD_PARTY_NOTICES.md`.
+
+## Conventions
+
+- C++20, MSVC, x64 only. Namespace `nierfw::` (sub-namespaces `nierfw::core`, `nierfw::sdk`, `nierfw::ui`, `nierfw::lua`).
+- Formatting: `.clang-format` (copied from AutomataMP: LLVM base, 4 spaces, 140 cols, `PointerAlignment: Left`).
+- Files: `PascalCase.hpp/.cpp` for classes; `snake_case` for functions and variables; `m_` prefix for members.
+- Logging via spdlog (`nierframework/log.txt`).
+
+## Build
+
+Requirements: Visual Studio 2022 (C++ workload), CMake >= 3.28, git.
+
+```
+git submodule update --init --recursive
+build_vs2022.bat                     :: RelWithDebInfo by default
+build_vs2022.bat Release -DNIERFW_DEPLOY=ON
+```
+
+Plain CMake (no cmkr). Dependencies: `cmake/Dependencies.cmake`. bddisasm (via kananlib) and Zydis
+(via safetyhook) are fetched by FetchContent at configure time. Output: `build/src/<Config>/dinput8.dll`.
+
+Options:
+- `NIERFW_DEPLOY` (ON): post-build copy into `NIERFW_GAME_DIR` via `cmake/Deploy.cmake`
+  (always refreshes `dinput8.dll` + `autorun/`; `config.ini` only if missing, to keep user edits)
+- `NIERFW_GAME_DIR` (default `C:/Program Files (x86)/Steam/steamapps/common/NieRAutomata`)
+- `NIERFW_WITH_TRITON` (OFF): Triton-backed analysis and `tools/nierfw-analyze` (needs z3/capstone/boost, e.g. via vcpkg)
+
+## Install
+
+Copy `dinput8.dll` and the `data/nierframework/` folder into the game folder (next to `NieRAutomata.exe`),
+or build with `-DNIERFW_DEPLOY=ON`. Uninstall by deleting `dinput8.dll` and `nierframework/`.
+
+## Known game builds
+
+| Exe | PE timestamp | SizeOfImage | Notes |
+|---|---|---|---|
+| NieRAutomata.exe (Steam, Nov 2026) | `0x6AC89519` | `0x18BE000` | Dev target. Proxy + log validated 2026-11-29 |
+
+## Testing without the game
+
+`build/<Config>/nierfw-smoketest.exe <path\to\dinput8.dll>` creates a window + D3D11 swapchain, loads the DLL,
+presents 240 frames with one ResizeBuffers and calls DirectInput8Create through the proxy. Exit code 0 = OK.
+The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after loader/UI changes, before testing in-game.

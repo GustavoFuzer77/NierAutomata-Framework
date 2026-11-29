@@ -1,0 +1,18 @@
+[submodule "third_party/kananlib"]
+	path = third_party/kananlib
+	url = https://github.com/cursey/kananlib
+[submodule "third_party/safetyhook"]
+	path = third_party/safetyhook
+	url = https://github.com/cursey/safetyhook
+[submodule "third_party/imgui"]
+	path = third_party/imgui
+	url = https://github.com/ocornut/imgui
+[submodule "third_party/lua"]
+	path = third_party/lua
+	url = https://github.com/lua/lua
+[submodule "third_party/sol2"]
+	path = third_party/sol2
+	url = https://github.com/ThePhD/sol2
+[submodule "third_party/spdlog"]
+	path = third_party/spdlog
+	url = https://github.com/gabime/spdlog

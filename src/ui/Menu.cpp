@@ -1,0 +1,78 @@
+#include <imgui.h>
+
+#include "LogConsole.hpp"
+#include "core/Framework.hpp"
+#include "core/HookManager.hpp"
+#include "core/Version.hpp"
+
+#include "Menu.hpp"
+
+namespace nierfw::ui {
+namespace {
+void draw_general_tab() {
+    ImGui::Text("NierFramework %s", NIERFW_VERSION_STRING);
+    ImGui::TextDisabled("Insert: abrir/fechar menu");
+    ImGui::Separator();
+
+    if (g_framework != nullptr) {
+        const auto& game = g_framework->game_info();
+        ImGui::Text("Executavel: %s", game.exe_name.c_str());
+        ImGui::Text("Base: 0x%llX  Tamanho: 0x%X", static_cast<unsigned long long>(game.base), game.size_of_image);
+        ImGui::Text("PE timestamp: 0x%08X", game.timestamp);
+    }
+
+    ImGui::Separator();
+    ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+}
+
+void draw_hooks_tab() {
+    const auto hooks = core::HookManager::get().list();
+
+    if (ImGui::BeginTable("hooks", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders)) {
+        ImGui::TableSetupColumn("Nome");
+        ImGui::TableSetupColumn("Tipo");
+        ImGui::TableSetupColumn("Endereco");
+        ImGui::TableHeadersRow();
+
+        for (const auto& h : hooks) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(h.name.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(h.mid ? "mid" : "inline");
+            ImGui::TableNextColumn();
+            ImGui::Text("%p", h.target);
+        }
+
+        ImGui::EndTable();
+    }
+}
+} // namespace
+
+void draw(bool menu_open) {
+    if (!menu_open) {
+        return;
+    }
+
+    ImGui::SetNextWindowSize(ImVec2{560.0f, 420.0f}, ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("NierFramework")) {
+        if (ImGui::BeginTabBar("tabs")) {
+            if (ImGui::BeginTabItem("Geral")) {
+                draw_general_tab();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Log")) {
+                draw_log_console();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Hooks")) {
+                draw_hooks_tab();
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+    }
+    ImGui::End();
+}
+} // namespace nierfw::ui
