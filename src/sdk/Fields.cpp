@@ -47,7 +47,8 @@ std::optional<bool> check_health(uintptr_t entity, uintptr_t object) {
 }
 
 const std::vector<Def> g_fields = {
-    {"cModel", "position", offsets::cModel::position, Type::Vec4, Status::Unverified, AMP},
+    {"cModel", "position", offsets::cModel::position, Type::Vec4, Status::Validated,
+        "FROM AutomataMP; validated in-game on build 0x6AC89519 (2026-11-29): read tracks movement and writes move the player (fly.lua)"},
     {"cModel", "facing", offsets::cModel::facing, Type::F32, Status::Unverified, AMP},
     {"cModel", "tick_count", offsets::cModel::tick_count, Type::F32, Status::Unverified, AMP},
 

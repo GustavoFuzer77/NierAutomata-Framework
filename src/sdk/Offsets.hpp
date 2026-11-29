@@ -14,7 +14,7 @@ namespace nierfw::sdk::offsets {
 // cModel (base of every behavior object)
 namespace cModel {
 // FROM AutomataMP (não validado na build atual): regenny/Model.hpp
-inline constexpr uint32_t position = 0x50;   // Vector4f
+inline constexpr uint32_t position = 0x50;   // Vector4f. Validated on 0x6AC89519: read + write (fly.lua)
 inline constexpr uint32_t facing = 0x94;     // float, yaw (radians)
 inline constexpr uint32_t tick_count = 0x9C; // float
 } // namespace cModel
