@@ -36,6 +36,7 @@ struct State {
 } g{};
 
 std::atomic_bool g_menu_open{false};
+void (*g_on_frame)(){};
 
 safetyhook::InlineHook* g_set_cursor_pos{};
 safetyhook::InlineHook* g_clip_cursor{};
@@ -218,6 +219,10 @@ void on_present(IDXGISwapChain* swapchain) {
 
     poll_menu_key();
 
+    if (g_on_frame != nullptr) {
+        g_on_frame();
+    }
+
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
@@ -257,6 +262,10 @@ void on_pre_resize(IDXGISwapChain* swapchain) {
 
 void on_post_resize(IDXGISwapChain*) {
     // RTV is recreated lazily on the next Present.
+}
+
+void set_on_frame(void (*fn)()) {
+    g_on_frame = fn;
 }
 
 bool is_menu_open() {

@@ -14,6 +14,7 @@ namespace nierfw::sdk {
 class Player {
 public:
     // Behavior (cModel) field offsets. FROM AutomataMP (não validado na build atual): sdk/regenny/Model.hpp
+    // In-game on build 0x6AC89519 the values are plausible; still to confirm they track movement.
     static constexpr uintptr_t OFFSET_POSITION = 0x50; // Vector4f
     static constexpr uintptr_t OFFSET_FACING = 0x94;   // float, yaw angle (radians)
 

@@ -1,0 +1,133 @@
+#include <imgui.h>
+#include <spdlog/spdlog.h>
+
+#include "sdk/Player.hpp"
+
+#include "Bindings.hpp"
+
+namespace nierfw::lua {
+namespace {
+bool g_imgui_allowed{false};
+const std::string* g_current_script{};
+
+std::string script_tag() {
+    return g_current_script != nullptr && !g_current_script->empty() ? *g_current_script : std::string{"?"};
+}
+
+void require_imgui(const char* fn) {
+    if (!g_imgui_allowed) {
+        throw sol::error{std::string{"imgui."} + fn + " can only be called inside nier.on_draw_ui"};
+    }
+}
+
+// Joins print(...) arguments with tabs, like the stock Lua print.
+std::string join_args(sol::variadic_args args, sol::this_state ts) {
+    sol::state_view lua{ts};
+    sol::protected_function tostring = lua["tostring"];
+    std::string out{};
+
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i > 0) {
+            out += '\t';
+        }
+        const sol::protected_function_result r = tostring(args[i]);
+        out += r.valid() ? r.get<std::string>() : std::string{"<?>"};
+    }
+
+    return out;
+}
+} // namespace
+
+void set_imgui_allowed(bool allowed) {
+    g_imgui_allowed = allowed;
+}
+
+void bind_nier(sol::state& lua, BindingContext ctx) {
+    g_current_script = ctx.current_script;
+    auto nier = lua.create_named_table("nier");
+
+    nier["on_frame"] = [ctx](sol::protected_function fn) {
+        ctx.on_frame->push_back(Callback{std::move(fn), *ctx.current_script});
+    };
+
+    nier["on_draw_ui"] = [ctx](sol::protected_function fn) {
+        ctx.on_draw_ui->push_back(Callback{std::move(fn), *ctx.current_script});
+    };
+
+    nier["log"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
+
+    // Snapshot of the controlled character, or nil when unavailable (menus, loading, anchors failed).
+    // A snapshot (plain table) never holds game pointers, so scripts can't read stale memory.
+    nier["get_player"] = [](sol::this_state ts) -> sol::object {
+        sol::state_view lua{ts};
+        const auto player = sdk::Player::get();
+        if (!player) {
+            return sol::make_object(lua, sol::lua_nil);
+        }
+
+        const auto pos = player->position();
+        const auto facing = player->facing();
+        if (!pos || !facing) {
+            return sol::make_object(lua, sol::lua_nil);
+        }
+
+        auto t = lua.create_table();
+        t["name"] = player->entity().name().value_or("");
+        t["handle"] = player->entity().handle().value_or(0);
+        t["position"] = lua.create_table_with("x", pos->x, "y", pos->y, "z", pos->z);
+        t["facing"] = *facing;
+        return t;
+    };
+
+    // Route the stock print to the framework log.
+    lua["print"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
+}
+
+void bind_imgui(sol::state& lua) {
+    auto imgui = lua.create_named_table("imgui");
+
+    imgui["text"] = [](const std::string& s) {
+        require_imgui("text");
+        ImGui::TextUnformatted(s.c_str());
+    };
+
+    imgui["text_colored"] = [](const std::string& s, float r, float g, float b, sol::optional<float> a) {
+        require_imgui("text_colored");
+        ImGui::TextColored(ImVec4{r, g, b, a.value_or(1.0f)}, "%s", s.c_str());
+    };
+
+    imgui["button"] = [](const std::string& label) -> bool {
+        require_imgui("button");
+        return ImGui::Button(label.c_str());
+    };
+
+    // Returns changed, new_value
+    imgui["checkbox"] = [](const std::string& label, bool value) -> std::tuple<bool, bool> {
+        require_imgui("checkbox");
+        const bool changed = ImGui::Checkbox(label.c_str(), &value);
+        return {changed, value};
+    };
+
+    // Returns changed, new_value
+    imgui["slider_float"] = [](const std::string& label, float value, float min, float max) -> std::tuple<bool, float> {
+        require_imgui("slider_float");
+        const bool changed = ImGui::SliderFloat(label.c_str(), &value, min, max);
+        return {changed, value};
+    };
+
+    imgui["collapsing_header"] = [](const std::string& label) -> bool {
+        require_imgui("collapsing_header");
+        return ImGui::CollapsingHeader(label.c_str());
+    };
+
+    imgui["same_line"] = [] {
+        require_imgui("same_line");
+        ImGui::SameLine();
+    };
+
+    imgui["separator"] = [] {
+        require_imgui("separator");
+        ImGui::Separator();
+    };
+}
+} // namespace nierfw::lua

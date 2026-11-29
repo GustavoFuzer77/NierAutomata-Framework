@@ -10,6 +10,7 @@
 #include "Log.hpp"
 #include "Paths.hpp"
 #include "Version.hpp"
+#include "api/lua/ScriptRunner.hpp"
 #include "loader/D3D11Hook.hpp"
 #include "loader/Dinput8Proxy.hpp"
 #include "ui/Renderer.hpp"
@@ -51,6 +52,9 @@ Framework::Framework(HMODULE self)
     addresses::register_all(anchors);
 
     ui::install_cursor_hooks();
+
+    // Lua runs only on the render thread, once per frame of the game's own swapchain, before the UI.
+    ui::set_on_frame([] { lua::ScriptRunner::get().on_frame(); });
 
     m_d3d11_hooked = loader::install_d3d11_hook(loader::D3D11Callbacks{
         .on_present = &on_present,

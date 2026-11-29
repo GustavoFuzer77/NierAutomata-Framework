@@ -90,3 +90,16 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 - Reversing helpers: `nierfw-analyze --xrefs <rva>` (references + strings of the referencing functions,
   with occurrence/ref counts) and `--disasm <rva> <count>`. Use them to build new fallbacks from the binary.
 - Run `nierfw-analyze --verify` after any change to Addresses.cpp and after every game update.
+
+## Lua API (src/api/lua)
+
+- `ScriptRunner` owns one `sol::state`; loads `nierframework/autorun/*.lua` (sorted) on the first frame
+  and on "Reload scripts". All Lua runs on the render thread: `nier.on_frame` from the Present hook (game
+  swapchain only, before the ImGui frame), `nier.on_draw_ui` inside the Scripts tab.
+- A callback that errors is disabled (logged once, shown in the Scripts tab); load errors don't stop other scripts.
+- `nier.on_frame(fn)`, `nier.on_draw_ui(fn)`, `nier.log(...)` (and `print`) -> log with `[Lua:<script>]`,
+  `nier.get_player()` -> snapshot table `{name, handle, position={x,y,z}, facing}` or nil (never raw pointers).
+- `imgui.*` (text, text_colored, button, checkbox, slider_float, collapsing_header, same_line, separator)
+  errors out outside `nier.on_draw_ui`. Each script's UI is wrapped in `PushID(script name)`.
+- Libraries: base, package, coroutine, string, table, math, utf8, os, io (scripts are trusted like plugins).
+- Example: `data/nierframework/autorun/example.lua`.

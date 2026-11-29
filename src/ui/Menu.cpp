@@ -3,6 +3,7 @@
 #include "AnchorsPanel.hpp"
 #include "LogConsole.hpp"
 #include "PlayerPanel.hpp"
+#include "ScriptsPanel.hpp"
 #include "core/Framework.hpp"
 #include "core/HookManager.hpp"
 #include "core/Version.hpp"
@@ -66,6 +67,10 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Player")) {
                 draw_player_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Scripts")) {
+                draw_scripts_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Log")) {

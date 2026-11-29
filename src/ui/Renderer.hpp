@@ -9,6 +9,9 @@ void on_present(IDXGISwapChain* swapchain);
 void on_pre_resize(IDXGISwapChain* swapchain);
 void on_post_resize(IDXGISwapChain* swapchain);
 
+// Called once per frame of the game's swapchain (render thread), before the ImGui frame starts.
+void set_on_frame(void (*fn)());
+
 // Menu visibility (toggled with Insert).
 bool is_menu_open();
 

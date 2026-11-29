@@ -12,7 +12,9 @@ namespace nierfw::sdk {
 // mem::safe_read, so a stale/invalid address yields nullopt instead of crashing.
 class Entity {
 public:
-    // Field offsets. FROM AutomataMP (não validado na build atual): sdk/regenny/Entity.hpp
+    // Field offsets FROM AutomataMP (sdk/regenny/Entity.hpp). Validated in-game on build 0x6AC89519
+    // (2026-11-29): names readable for all 675 live entities, handle matches the EntityList key,
+    // and the player's behavior has the exact Pl0000 vtable.
     static constexpr uintptr_t OFFSET_NAME = 0x8;      // char[32]
     static constexpr uintptr_t OFFSET_HANDLE = 0x30;   // uint32_t
     static constexpr uintptr_t OFFSET_BEHAVIOR = 0x48; // Behavior* (cObj-derived)
