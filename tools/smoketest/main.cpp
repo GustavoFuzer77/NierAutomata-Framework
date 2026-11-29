@@ -10,6 +10,14 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
+#include <Xinput.h>
+
+#ifndef DIDFT_OPTIONAL
+#define DIDFT_OPTIONAL 0x80000000 // documented value; missing from some dinput.h versions
+#endif
+
 using Microsoft::WRL::ComPtr;
 
 static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -22,6 +30,74 @@ static void pump() {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+}
+
+// Exercises every input path the framework blocks while the menu is open (run with MenuOpenOnStart=1).
+// This exe plays the role of the game: its calls come from the main module, like NieRAutomata.exe's.
+// Returns false only on an unexpected failure of the APIs themselves (blocking is checked in the log).
+static bool exercise_input(HMODULE fw, HWND hwnd) {
+    volatile SHORT s1 = GetAsyncKeyState('A');
+    volatile SHORT s2 = GetKeyState('A');
+    (void)s1;
+    (void)s2;
+
+    if (const auto xinput = LoadLibraryW(L"xinput1_4.dll"); xinput != nullptr) {
+        using GetState = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+        if (const auto get_state = reinterpret_cast<GetState>(GetProcAddress(xinput, "XInputGetState")); get_state != nullptr) {
+            XINPUT_STATE state{};
+            get_state(0, &state); // usually ERROR_DEVICE_NOT_CONNECTED without a pad; must not crash
+        }
+    }
+
+    // DirectInput keyboard through the proxy, with a hand-built c_dfDIKeyboard (no dinput8.lib needed).
+    using DI8Create = HRESULT(WINAPI*)(HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN);
+    const auto di8 = reinterpret_cast<DI8Create>(GetProcAddress(fw, "DirectInput8Create"));
+    const GUID iid_di8w{0xBF798031, 0x483A, 0x4DA2, {0xAA, 0x99, 0x5D, 0x64, 0xED, 0x36, 0x97, 0x00}};
+    const GUID guid_sys_keyboard{0x6F1D2B61, 0xD5A0, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+    static const GUID guid_key{0x55728220, 0xD33C, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
+
+    IDirectInput8W* di{};
+    if (di8 == nullptr || FAILED(di8(GetModuleHandleW(nullptr), DIRECTINPUT_VERSION, iid_di8w, reinterpret_cast<void**>(&di), nullptr))) {
+        std::printf("FAIL: DirectInput8Create via proxy\n");
+        return false;
+    }
+
+    IDirectInputDevice8W* kb{};
+    if (FAILED(di->CreateDevice(guid_sys_keyboard, &kb, nullptr))) {
+        std::printf("FAIL: CreateDevice(keyboard)\n");
+        return false;
+    }
+
+    static DIOBJECTDATAFORMAT objects[256]{};
+    for (DWORD i = 0; i < 256; ++i) {
+        objects[i] = DIOBJECTDATAFORMAT{&guid_key, i, DIDFT_BUTTON | DIDFT_OPTIONAL | DIDFT_MAKEINSTANCE(i), 0};
+    }
+    const DIDATAFORMAT keyboard_format{sizeof(DIDATAFORMAT), sizeof(DIOBJECTDATAFORMAT), DIDF_RELAXIS, 256, 256, objects};
+
+    DIPROPDWORD buffer_size{};
+    buffer_size.diph.dwSize = sizeof(DIPROPDWORD);
+    buffer_size.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+    buffer_size.diph.dwHow = DIPH_DEVICE;
+    buffer_size.dwData = 16;
+
+    bool ok = SUCCEEDED(kb->SetDataFormat(&keyboard_format)) && SUCCEEDED(kb->SetCooperativeLevel(hwnd, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)) &&
+              SUCCEEDED(kb->SetProperty(DIPROP_BUFFERSIZE, &buffer_size.diph)) && SUCCEEDED(kb->Acquire());
+
+    if (ok) {
+        BYTE keys[256]{};
+        ok = SUCCEEDED(kb->GetDeviceState(sizeof(keys), keys));
+        DIDEVICEOBJECTDATA events[16]{};
+        DWORD count = 16;
+        ok = ok && SUCCEEDED(kb->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), events, &count, 0));
+    }
+    if (!ok) {
+        std::printf("FAIL: DirectInput keyboard setup/read\n");
+    }
+
+    kb->Unacquire();
+    kb->Release();
+    di->Release();
+    return ok;
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -76,6 +152,10 @@ int wmain(int argc, wchar_t** argv) {
             }
         }
 
+        if (i == 60) {
+            PostMessageW(hwnd, WM_KEYDOWN, 'A', 0x001E0001); // reaches nier.on_input through the WndProc hook
+        }
+
         hr = sc->Present(1, 0);
         if (FAILED(hr)) {
             std::printf("FAIL: Present 0x%08lX at frame %d\n", static_cast<unsigned long>(hr), i);
@@ -96,7 +176,15 @@ int wmain(int argc, wchar_t** argv) {
     }
     di->Release();
 
-    std::printf("OK: 240 presents + 1 resize + DirectInput8Create\n");
+    if (!exercise_input(fw, hwnd)) {
+        return 1;
+    }
+    for (int i = 0; i < 10; ++i) { // let the framework flush its log
+        pump();
+        sc->Present(1, 0);
+    }
+
+    std::printf("OK: 240 presents + 1 resize + DirectInput8Create + input paths\n");
     std::fflush(stdout);
     TerminateProcess(GetCurrentProcess(), 0); // skip DLL teardown; the framework is not designed to unload
     return 0;

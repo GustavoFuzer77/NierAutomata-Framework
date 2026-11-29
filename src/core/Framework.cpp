@@ -8,6 +8,7 @@
 #include "AnchorResolver.hpp"
 #include "Config.hpp"
 #include "GameThread.hpp"
+#include "InputHooks.hpp"
 #include "Log.hpp"
 #include "Paths.hpp"
 #include "Version.hpp"
@@ -53,6 +54,7 @@ Framework::Framework(HMODULE self)
     addresses::register_all(anchors);
 
     ui::install_cursor_hooks();
+    core::input::install_hooks();
 
     // Lua runs only on the render thread, once per frame of the game's own swapchain, before the UI.
     ui::set_on_frame([] {

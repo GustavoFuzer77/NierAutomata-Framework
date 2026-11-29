@@ -10,7 +10,10 @@
 #include <spdlog/spdlog.h>
 
 #include "Menu.hpp"
+#include "core/Config.hpp"
+#include "core/EventBus.hpp"
 #include "core/HookManager.hpp"
+#include "core/InputHooks.hpp"
 #include "core/Paths.hpp"
 
 #include "Renderer.hpp"
@@ -47,10 +50,15 @@ bool is_input_message(UINT msg) {
 
 LRESULT CALLBACK wndproc_hook(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (g.initialized) {
+        // on_input subscribers see every keyboard/mouse message, menu open or not.
+        if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST)) {
+            core::EventBus::get().dispatch_input(core::InputEvent{msg, static_cast<uint64_t>(wparam), static_cast<int64_t>(lparam)});
+        }
+
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam);
 
-        // While the menu is open, keep window input away from the game.
-        // NOTE: input the game reads via DirectInput/XInput is not blocked here (done later via on_input hooks).
+        // While the menu is open, keep window input away from the game. DirectInput / XInput /
+        // GetAsyncKeyState reads are blocked separately (core/InputHooks).
         if (g_menu_open && is_input_message(msg)) {
             return DefWindowProcW(hwnd, msg, wparam, lparam);
         }
@@ -152,6 +160,11 @@ bool initialize(IDXGISwapChain* swapchain) {
         desc.BufferDesc.Height, static_cast<int>(desc.BufferDesc.Format));
 
     g.initialized = true;
+
+    if (config::get().menu_open_on_start) {
+        g_menu_open = true;
+        core::input::set_blocked(true);
+    }
     return true;
 }
 
@@ -184,10 +197,12 @@ void adopt_swapchain(IDXGISwapChain* swapchain) {
 
 void poll_menu_key() {
     // Polled instead of WM_KEYDOWN so it works no matter how the game reads the keyboard.
-    const bool down = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0 && GetForegroundWindow() == g.hwnd;
+    // raw_key_down bypasses our own GetAsyncKeyState hook (which hides keys from the game while the menu is open).
+    const bool down = core::input::raw_key_down(VK_INSERT) && GetForegroundWindow() == g.hwnd;
 
     if (down && !g.insert_was_down) {
         g_menu_open = !g_menu_open;
+        core::input::set_blocked(g_menu_open);
         if (g_menu_open) {
             ClipCursor(nullptr);
         }

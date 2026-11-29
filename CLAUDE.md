@@ -119,3 +119,12 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 `powershell -ExecutionPolicy Bypass -File toolsun_all_tests.ps1` runs unit tests (`nierfw-tests`),
 `nierfw-analyze --verify` against the installed exe and the smoke test (`tools/smoketest/run.ps1`:
 UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run it before every commit.
+
+## Input (src/core/InputHooks)
+
+- While the menu is open, reads made by the game (caller inside the exe, checked with `_ReturnAddress()`)
+  see nothing pressed: DirectInput `GetDeviceState`/`GetDeviceData` (hooked through `CreateDevice` from the
+  dinput8 proxy), `XInputGetState`, `GetAsyncKeyState`, `GetKeyState`; window input messages are swallowed
+  by the WndProc hook. Our own reads (ImGui, Insert hotkey via `input::raw_key_down`) are unaffected.
+- `EventBus::on_input` / `nier.on_input(fn(msg, wparam, lparam))` receive every keyboard/mouse window message.
+- Debug options (config.ini `[Debug]`): `UiSelfTest`, `ForcePresentTick`, `MenuOpenOnStart` (used by the smoke test).

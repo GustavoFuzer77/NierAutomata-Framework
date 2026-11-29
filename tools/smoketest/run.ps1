@@ -23,7 +23,7 @@ Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "a
 Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
 $pluginDll = Join-Path $root "build\examples\example_plugin\$Config\example_plugin.dll"
 if (Test-Path $pluginDll) { Copy-Item $pluginDll (Join-Path $fw "plugins") }
-"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
+"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
 $p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
 $log = Get-Content (Join-Path $fw "log.txt") -Raw
@@ -54,7 +54,13 @@ $required = @(
     "SMOKETEST get_entities type =\s+table\s+count =\s+0",
     "SMOKETEST get_entity\(bogus\) =\s+nil",
     "SMOKETEST get_player_entity =\s+nil",
-    "SMOKETEST enemies =\s+0"
+    "SMOKETEST enemies =\s+0",
+    "SMOKETEST on_input WM_KEYDOWN A",
+    "\[Hook\] IDirectInput8::CreateDevice: inline hook at .* OK",
+    "\[Input\] menu open: blocking game reads of GetAsyncKeyState",
+    "\[Input\] menu open: blocking game reads of GetKeyState",
+    "\[Input\] menu open: blocking game reads of IDirectInputDevice8::GetDeviceState",
+    "\[Input\] menu open: blocking game reads of IDirectInputDevice8::GetDeviceData"
 )
 if (Test-Path (Join-Path $fw "plugins\example_plugin.dll")) {
     $required += "\[Plugin\] Loaded example_plugin\.dll"

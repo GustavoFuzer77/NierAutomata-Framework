@@ -8,6 +8,7 @@
 #include <Unknwn.h>
 
 #include "Dinput8Proxy.hpp"
+#include "core/InputHooks.hpp"
 
 namespace nierfw::loader {
 namespace {
@@ -53,7 +54,13 @@ using nierfw::loader::get_original;
 extern "C" {
 HRESULT WINAPI nierfw_DirectInput8Create(HINSTANCE inst, DWORD version, const IID& riid, LPVOID* out, IUnknown* outer) {
     using Fn = HRESULT(WINAPI*)(HINSTANCE, DWORD, const IID&, LPVOID*, IUnknown*);
-    return reinterpret_cast<Fn>(get_original("DirectInput8Create"))(inst, version, riid, out, outer);
+    const auto hr = reinterpret_cast<Fn>(get_original("DirectInput8Create"))(inst, version, riid, out, outer);
+
+    // Hook the devices the game creates so input can be blocked while the menu is open.
+    if (SUCCEEDED(hr) && out != nullptr && *out != nullptr) {
+        nierfw::core::input::on_dinput_created(*out);
+    }
+    return hr;
 }
 
 HRESULT WINAPI nierfw_DllCanUnloadNow() {
