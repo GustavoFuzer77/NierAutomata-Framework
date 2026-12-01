@@ -97,8 +97,8 @@ void draw_experiment() {
         core::camera::set_experiment(e);
     }
 
-    ImGui::TextDisabled("Try one copy at a time. If the view jitters or collapses onto the player, the game");
-    ImGui::TextDisabled("feeds that copy back into the next frame: disable it.");
+    ImGui::TextDisabled("The game's own values are restored before each update, so the rewrite only affects");
+    ImGui::TextDisabled("rendering and does not compound. +F0/+100 is the copy the renderer uses.");
 }
 } // namespace
 

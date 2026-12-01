@@ -1,6 +1,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <mutex>
 
 #include <Windows.h>
@@ -17,7 +18,6 @@
 
 namespace nierfw::core::camera {
 namespace {
-namespace off = sdk::offsets::cCameraGame;
 
 safetyhook::InlineHook* g_hook{};
 
@@ -42,12 +42,58 @@ void write_vec(uintptr_t address, const sdk::Vector3f& v) {
     mem::safe_copy(reinterpret_cast<void*>(address), &v, sizeof(v));
 }
 
-// Rewrites one (position, target) pair of the camera after the game computed it.
-void apply_pair(uintptr_t self, uint32_t pos_off, uint32_t tgt_off, const Experiment& e) {
-    sdk::Vector3f pos{}, tgt{};
-    if (!read_vec(self + pos_off, pos) || !read_vec(self + tgt_off, tgt)) {
+bool same(const sdk::Vector3f& a, const sdk::Vector3f& b) {
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+}
+
+// The game feeds its previous-frame position back into the next update (smoothing), so a rewrite
+// left in place compounds every frame (scale 1.1 -> camera flies off). We save what the game
+// computed, write our version for rendering, and put the game's values back before its next update.
+struct PairState {
+    bool valid{};
+    sdk::Vector3f game_pos{}, game_tgt{};       // what the game computed
+    sdk::Vector3f written_pos{}, written_tgt{}; // what we wrote over it
+};
+
+struct Pair {
+    uint32_t pos_off, tgt_off;
+    CopyMask mask;
+    PairState state;
+};
+
+Pair g_pairs[] = {
+    {sdk::offsets::cCameraGame::position, sdk::offsets::cCameraGame::target, COPY_MAIN, {}},
+    {sdk::offsets::cCameraGame::position_copy1, sdk::offsets::cCameraGame::target_copy1, COPY_1, {}},
+    {sdk::offsets::cCameraGame::position_copy2, sdk::offsets::cCameraGame::target_copy2, COPY_2, {}},
+};
+
+// Before the game's update: undo our previous rewrite, unless the game already changed the values.
+void restore_pair(uintptr_t self, Pair& p) {
+    if (!p.state.valid) {
         return;
     }
+    p.state.valid = false;
+
+    sdk::Vector3f pos{}, tgt{};
+    if (!read_vec(self + p.pos_off, pos) || !read_vec(self + p.tgt_off, tgt)) {
+        return;
+    }
+    if (same(pos, p.state.written_pos)) {
+        write_vec(self + p.pos_off, p.state.game_pos);
+    }
+    if (same(tgt, p.state.written_tgt)) {
+        write_vec(self + p.tgt_off, p.state.game_tgt);
+    }
+}
+
+// After the game's update: rewrite one (position, target) pair for rendering.
+void apply_pair(uintptr_t self, Pair& p, const Experiment& e) {
+    sdk::Vector3f pos{}, tgt{};
+    if (!read_vec(self + p.pos_off, pos) || !read_vec(self + p.tgt_off, tgt)) {
+        return;
+    }
+    p.state.game_pos = pos;
+    p.state.game_tgt = tgt;
 
     // Horizontal right vector of the camera (Y is up). Sign not reversed yet: the shoulder slider
     // accepts negative values.
@@ -66,16 +112,25 @@ void apply_pair(uintptr_t self, uint32_t pos_off, uint32_t tgt_off, const Experi
         tgt.y + (pos.y - tgt.y) * e.distance_scale + shift.y,
         tgt.z + (pos.z - tgt.z) * e.distance_scale + shift.z,
     };
-    write_vec(self + pos_off, new_pos);
+    const sdk::Vector3f new_tgt = e.shift_target ? sdk::Vector3f{tgt.x + shift.x, tgt.y + shift.y, tgt.z + shift.z} : tgt;
 
-    if (e.shift_target) {
-        write_vec(self + tgt_off, sdk::Vector3f{tgt.x + shift.x, tgt.y + shift.y, tgt.z + shift.z});
-    }
+    write_vec(self + p.pos_off, new_pos);
+    write_vec(self + p.tgt_off, new_tgt);
+
+    p.state.written_pos = new_pos;
+    p.state.written_tgt = new_tgt;
+    p.state.valid = true;
 }
 
 // void cCameraGame::update(this). Only rcx is used by the function; the other argument registers
 // are forwarded untouched anyway.
 uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
+    if (self != 0) {
+        for (auto& p : g_pairs) {
+            restore_pair(self, p);
+        }
+    }
+
     const auto result = g_hook->original<decltype(&camera_update_hook)>()(self, a2, a3, a4);
 
     ++g_calls;
@@ -89,14 +144,10 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
     }
 
     if (e.enabled && self != 0) {
-        if (e.copies & COPY_MAIN) {
-            apply_pair(self, off::position, off::target, e);
-        }
-        if (e.copies & COPY_1) {
-            apply_pair(self, off::position_copy1, off::target_copy1, e);
-        }
-        if (e.copies & COPY_2) {
-            apply_pair(self, off::position_copy2, off::target_copy2, e);
+        for (auto& p : g_pairs) {
+            if (e.copies & p.mask) {
+                apply_pair(self, p, e);
+            }
         }
     }
 
