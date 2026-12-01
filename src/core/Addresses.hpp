@@ -19,6 +19,7 @@ inline core::Anchor* game_update{};        // per-frame game update (game thread
 inline core::Anchor* entity_spawn{};       // Entity*(void* this, const EntitySpawnParams*)
 inline core::Anchor* entity_spawn_this{};  // global object passed as `this` to entity_spawn
 inline core::Anchor* entity_terminate{};   // void(Entity*) -- mid-hooked for on_entity_destroy
+inline core::Anchor* camera_update{};      // void(cCameraGame* this) -- cCameraGame vtable slot 2, per-frame update
 
 // VTables (MSVC RTTI) used to identify object types at runtime
 inline core::Anchor* vtable_pl0000{};

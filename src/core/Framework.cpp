@@ -7,6 +7,7 @@
 #include "Addresses.hpp"
 #include "AnchorResolver.hpp"
 #include "Config.hpp"
+#include "CameraHook.hpp"
 #include "GameThread.hpp"
 #include "InputHooks.hpp"
 #include "Log.hpp"
@@ -61,6 +62,7 @@ Framework::Framework(HMODULE self)
     // Lua runs only on the render thread, once per frame of the game's own swapchain, before the UI.
     ui::set_on_frame([] {
         core::game_thread::on_present();
+        core::camera::on_present();
         lua::ScriptRunner::get().on_frame();
         core::EventBus::get().dispatch_frame(); // native plugins' on_frame
     });
@@ -92,6 +94,9 @@ void Framework::late_init() {
 
     // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
     core::game_thread::install_hooks();
+
+    // Experimental camera hook (Camera tab).
+    core::camera::install_hook();
 
     // Native plugins last: they may query anchors and register for game-thread events.
     plugin::load_all();

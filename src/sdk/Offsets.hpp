@@ -47,4 +47,21 @@ inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool
 inline constexpr uint32_t wearing_mask = 0x16CEC;               // bool
 inline constexpr uint32_t flashlight = 0x174B0;                 // bool
 } // namespace Pl0000
+
+// cCameraGame: global object (addresses::camera_game). NierFramework reversing, build 0x6AC89519
+// (2026-12-01): static analysis of the update / input->angles methods + live memory recording.
+namespace cCameraGame {
+inline constexpr uint32_t position = 0xF0;         // Vector3f camera position. Live: |position - target| == distance
+inline constexpr uint32_t target = 0x100;          // Vector3f look-at point (near the player). Live
+inline constexpr uint32_t distance = 0x134;        // float actual camera->target distance (derived). Live
+inline constexpr uint32_t position_copy1 = 0x140;  // Vector3f, tracks position. TODO(reversing): which copy the renderer uses
+inline constexpr uint32_t target_copy1 = 0x150;    // Vector3f, tracks target
+inline constexpr uint32_t position_copy2 = 0x310;  // Vector3f, identical to position_copy1 in recordings
+inline constexpr uint32_t target_copy2 = 0x320;    // Vector3f, identical to target_copy1 in recordings
+inline constexpr uint32_t mode = 0x390;            // int32 state switched on by the update (0 in exploration and combat)
+inline constexpr uint32_t desired_distance = 0x3B0; // float, rewritten every frame (3.8 idle, 4.6-6.4 moving/combat). Live
+inline constexpr uint32_t pitch = 0x3F0;           // float radians (~0 .. -1.29). Live
+inline constexpr uint32_t yaw = 0x3F4;             // float radians, wrapped to [-pi, pi]. Live
+inline constexpr uint32_t collision_push = 0x550;  // float desired - actual distance (walls). Live
+} // namespace cCameraGame
 } // namespace nierfw::sdk::offsets

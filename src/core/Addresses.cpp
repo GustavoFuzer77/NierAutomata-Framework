@@ -47,6 +47,15 @@ void register_all(core::AnchorResolver& r) {
                        .via(Strategy::rtti_object("class cCameraGame"))
                        .via(Strategy::string_ref("Step : %d / %d", true).add(4).disasm(100, "48 8D 0D").rip(3));
 
+    // --- CameraGame update ------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, static + live memory recording 2026-12-01):
+    // cCameraGame vtable slot 2 = per-frame camera update (this in rcx, only argument used). It stores
+    // [this+0x370] right after its first call and calls the input->angles method with rcx = this.
+    // Fallback: the same function's prologue + that first store (unique in the exe).
+    camera_update = &r.add("CameraUpdate", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                         .via(Strategy::rtti_vtable("class cCameraGame").add(2 * sizeof(void*)).deref())
+                         .via(Strategy::pattern("40 55 53 57 48 8D 6C 24 ? 48 81 EC F0 00 00 00 48 8B D9 E8 ? ? ? ? 48 89 83 70 03 00 00"));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

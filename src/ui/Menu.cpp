@@ -1,6 +1,7 @@
 #include <imgui.h>
 
 #include "AnchorsPanel.hpp"
+#include "CameraPanel.hpp"
 #include "EntityExplorer.hpp"
 #include "LogConsole.hpp"
 #include "PlayerPanel.hpp"
@@ -97,6 +98,7 @@ void draw(bool menu_open) {
         const std::pair<const char*, void (*)()> panels[] = {
             {"selftest: General", &draw_general_tab},
             {"selftest: Player", &draw_player_panel},
+            {"selftest: Camera", &draw_camera_panel},
             {"selftest: Entities", &draw_entity_explorer},
             {"selftest: Scripts", &draw_scripts_panel},
             {"selftest: Plugins", &draw_plugins_panel},
@@ -127,6 +129,10 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Player")) {
                 draw_player_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Camera")) {
+                draw_camera_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Entities")) {
