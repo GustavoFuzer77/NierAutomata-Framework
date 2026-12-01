@@ -1,8 +1,11 @@
+#include <chrono>
+
 #include <imgui.h>
 #include <spdlog/spdlog.h>
 
 #include "sdk/Player.hpp"
 
+#include "CameraBindings.hpp"
 #include "EntityBindings.hpp"
 
 #include "Bindings.hpp"
@@ -60,6 +63,13 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     nier["on_input"] = registrar(&CallbackLists::on_input);
 
     bind_entities(lua, nier);
+    bind_camera(lua, nier);
+
+    // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
+    nier["time"] = [] {
+        static const auto start = std::chrono::steady_clock::now();
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    };
 
     nier["log"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
 

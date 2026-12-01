@@ -22,14 +22,17 @@ namespace {
 
 safetyhook::InlineHook* g_hook{};
 
-std::mutex g_exp_mutex{};
+std::mutex g_exp_mutex{}; // guards g_exp, g_script_offset, g_script_active
 Experiment g_exp{};
+Offset g_script_offset{};
+bool g_script_active{};
 
 std::atomic<uint64_t> g_calls{0};
 std::atomic<uint32_t> g_tid{0};
 std::atomic<uintptr_t> g_self{0};
 std::atomic<double> g_rate{0.0};
 std::atomic<const char*> g_skip_reason{nullptr};
+std::atomic<Source> g_source{Source::None};
 
 bool read_vec(uintptr_t address, sdk::Vector3f& out) {
     const auto v = mem::safe_read<sdk::Vector3f>(address);
@@ -89,7 +92,7 @@ void restore_pair(uintptr_t self, Pair& p) {
 }
 
 // After the game's update: rewrite one (position, target) pair for rendering.
-void apply_pair(uintptr_t self, Pair& p, const Experiment& e) {
+void apply_pair(uintptr_t self, Pair& p, const Offset& e) {
     sdk::Vector3f pos{}, tgt{};
     if (!read_vec(self + p.pos_off, pos) || !read_vec(self + p.tgt_off, tgt)) {
         return;
@@ -161,22 +164,31 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
     g_tid = GetCurrentThreadId();
     g_self = self;
 
-    Experiment e{};
+    // Pick the source: the Camera-tab experiment overrides the script offset.
+    Source source = Source::None;
+    Offset offset{};
+    uint32_t copies = 0;
     {
         std::scoped_lock _{g_exp_mutex};
-        e = g_exp;
+        if (g_exp.enabled) {
+            source = Source::Experiment;
+            offset = g_exp.offset;
+            copies = g_exp.copies;
+        } else if (g_script_active) {
+            source = Source::Script;
+            offset = g_script_offset;
+            copies = COPY_1;
+        }
     }
 
-    const char* skip = nullptr;
-    if (e.enabled) {
-        skip = should_skip(self);
-    }
+    const char* skip = source != Source::None ? should_skip(self) : nullptr;
+    g_source = source;
     g_skip_reason = skip;
 
-    if (e.enabled && skip == nullptr) {
+    if (source != Source::None && skip == nullptr) {
         for (auto& p : g_pairs) {
-            if (e.copies & p.mask) {
-                apply_pair(self, p, e);
+            if (copies & p.mask) {
+                apply_pair(self, p, offset);
             }
         }
     }
@@ -205,6 +217,28 @@ void set_experiment(const Experiment& e) {
     g_exp = e;
 }
 
+void set_script_offset(const Offset& o) {
+    std::scoped_lock _{g_exp_mutex};
+    g_script_offset = o;
+    g_script_active = true;
+}
+
+void clear_script_offset() {
+    std::scoped_lock _{g_exp_mutex};
+    g_script_active = false;
+}
+
+const char* to_string(Source s) {
+    switch (s) {
+    case Source::Experiment:
+        return "Camera tab experiment";
+    case Source::Script:
+        return "script (nier.camera)";
+    default:
+        return "none";
+    }
+}
+
 void on_present() {
     using Clock = std::chrono::steady_clock;
     static auto window_start = Clock::now();
@@ -230,6 +264,7 @@ Stats stats() {
     s.tid = g_tid;
     s.self = g_self;
     s.skip_reason = g_skip_reason;
+    s.source = g_source;
     s.self_is_global = s.self != 0 && addresses::camera_game != nullptr && addresses::camera_game->ok() &&
                        s.self == *addresses::camera_game->get();
     return s;

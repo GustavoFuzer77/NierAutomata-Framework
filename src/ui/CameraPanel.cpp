@@ -68,18 +68,21 @@ void draw_experiment() {
     ImGui::Text("CameraUpdate: %.1f calls/s  tid %u  (total %llu)", s.rate, s.tid, static_cast<unsigned long long>(s.calls));
     ImGui::Text("this = %p  %s", reinterpret_cast<void*>(s.self), s.self_is_global ? "(== global cCameraGame)" : "(NOT the global object)");
 
+    if (s.source != core::camera::Source::None) {
+        if (s.skip_reason != nullptr) {
+            ImGui::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "Rewrite by %s: paused (%s)", core::camera::to_string(s.source), s.skip_reason);
+        } else {
+            ImGui::TextColored(ImVec4{0.4f, 1.0f, 0.4f, 1.0f}, "Rewrite by %s: active", core::camera::to_string(s.source));
+        }
+    } else {
+        ImGui::TextDisabled("No rewrite requested (experiment off, no script offset).");
+    }
+    ImGui::Separator();
+
     auto e = core::camera::experiment();
     bool changed = false;
 
-    changed |= ImGui::Checkbox("Enable experiment", &e.enabled);
-    if (e.enabled) {
-        ImGui::SameLine();
-        if (s.skip_reason != nullptr) {
-            ImGui::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "paused: %s", s.skip_reason);
-        } else {
-            ImGui::TextColored(ImVec4{0.4f, 1.0f, 0.4f, 1.0f}, "active");
-        }
-    }
+    changed |= ImGui::Checkbox("Enable experiment (overrides scripts)", &e.enabled);
     ImGui::TextDisabled("Rewrite these copies after the game's update:");
     bool main = (e.copies & core::camera::COPY_MAIN) != 0;
     bool c1 = (e.copies & core::camera::COPY_1) != 0;
@@ -91,10 +94,10 @@ void draw_experiment() {
     changed |= ImGui::Checkbox("+310/+320", &c2);
     e.copies = (main ? core::camera::COPY_MAIN : 0) | (c1 ? core::camera::COPY_1 : 0) | (c2 ? core::camera::COPY_2 : 0);
 
-    changed |= ImGui::SliderFloat("Distance scale", &e.distance_scale, 0.1f, 2.0f, "%.2f");
-    changed |= ImGui::SliderFloat("Shoulder (m)", &e.shoulder, -2.0f, 2.0f, "%.2f");
-    changed |= ImGui::SliderFloat("Height (m)", &e.height, -1.5f, 1.5f, "%.2f");
-    changed |= ImGui::Checkbox("Shift target too", &e.shift_target);
+    changed |= ImGui::SliderFloat("Distance scale", &e.offset.distance_scale, 0.1f, 2.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Shoulder (m)", &e.offset.shoulder, -2.0f, 2.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Height (m)", &e.offset.height, -1.5f, 1.5f, "%.2f");
+    changed |= ImGui::Checkbox("Shift target too", &e.offset.shift_target);
 
     if (ImGui::Button("Reset")) {
         e = core::camera::Experiment{};

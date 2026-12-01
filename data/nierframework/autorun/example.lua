@@ -17,6 +17,15 @@
 --   nier.get_entities([class])     array of Entity, optionally only RTTI subclasses of `class` ("EmBase", ...)
 --   nier.get_entity(handle)        Entity or nil
 --   nier.is_game_thread()
+--   nier.time()                    seconds (monotonic, fractional) for speeds / timers / blends
+--
+-- Camera (any thread; see camera_tweaks.lua):
+--   nier.camera.get()              snapshot { position, target, distance, desired_distance, pitch, yaw, mode } or nil
+--   nier.camera.set_offset(distance_scale, shoulder, height[, shift_target])
+--                                  applied after every camera update in gameplay (paused in menus,
+--                                  loading, cutscenes and other camera modes); cleared on script reload
+--   nier.camera.clear_offset()
+--   nier.camera.status()           "active", "paused: <reason>", "idle", "overridden by the Camera tab", "unavailable"
 --
 -- Entity (holds only a handle; methods return nil once the entity is gone):
 --   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")
