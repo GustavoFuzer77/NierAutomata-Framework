@@ -13,6 +13,7 @@
 #include "Memory.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
+#include "sdk/Player.hpp"
 
 #include "CameraHook.hpp"
 
@@ -28,6 +29,7 @@ std::atomic<uint64_t> g_calls{0};
 std::atomic<uint32_t> g_tid{0};
 std::atomic<uintptr_t> g_self{0};
 std::atomic<double> g_rate{0.0};
+std::atomic<const char*> g_skip_reason{nullptr};
 
 bool read_vec(uintptr_t address, sdk::Vector3f& out) {
     const auto v = mem::safe_read<sdk::Vector3f>(address);
@@ -122,6 +124,28 @@ void apply_pair(uintptr_t self, Pair& p, const Experiment& e) {
     p.state.valid = true;
 }
 
+// The rewrite is only applied in plain gameplay: loading screens, menus and cutscenes keep the
+// game's camera untouched. Returns why the rewrite is skipped this frame, or nullptr.
+const char* should_skip(uintptr_t self) {
+    if (self == 0 || addresses::camera_game == nullptr || !addresses::camera_game->ok() || self != *addresses::camera_game->get()) {
+        return "not the global cCameraGame";
+    }
+    // Mode 0 is the only value seen during exploration and combat (live recordings); other modes
+    // (cutscenes, scripted cameras) are not reversed yet.
+    if (const auto mode = mem::safe_read<int32_t>(self + sdk::offsets::cCameraGame::mode); !mode || *mode != 0) {
+        return "camera mode != 0";
+    }
+    if (!sdk::Player::get()) {
+        return "no player (loading / menu)";
+    }
+    // Game distance outside the normal range = camera cut / teleport in progress.
+    const auto distance = mem::safe_read<float>(self + sdk::offsets::cCameraGame::distance);
+    if (!distance || !std::isfinite(*distance) || *distance < 0.05f || *distance > 30.0f) {
+        return "game distance out of range";
+    }
+    return nullptr;
+}
+
 // void cCameraGame::update(this). Only rcx is used by the function; the other argument registers
 // are forwarded untouched anyway.
 uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
@@ -143,7 +167,13 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
         e = g_exp;
     }
 
-    if (e.enabled && self != 0) {
+    const char* skip = nullptr;
+    if (e.enabled) {
+        skip = should_skip(self);
+    }
+    g_skip_reason = skip;
+
+    if (e.enabled && skip == nullptr) {
         for (auto& p : g_pairs) {
             if (e.copies & p.mask) {
                 apply_pair(self, p, e);
@@ -199,6 +229,7 @@ Stats stats() {
     s.rate = g_rate;
     s.tid = g_tid;
     s.self = g_self;
+    s.skip_reason = g_skip_reason;
     s.self_is_global = s.self != 0 && addresses::camera_game != nullptr && addresses::camera_game->ok() &&
                        s.self == *addresses::camera_game->get();
     return s;

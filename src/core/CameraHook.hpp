@@ -16,7 +16,7 @@ enum CopyMask : uint32_t {
 
 struct Experiment {
     bool enabled{false};
-    uint32_t copies{COPY_MAIN};
+    uint32_t copies{COPY_1}; // +140/+150: the pair the renderer reads (validated in-game)
     float distance_scale{1.0f}; // 1 = game distance, 0.5 = half way to the target
     float shoulder{0.0f};       // meters along the camera's horizontal right vector
     float height{0.0f};         // meters up
@@ -30,6 +30,7 @@ struct Stats {
     uint32_t tid{};      // thread of the last call
     uintptr_t self{};    // `this` of the last call
     bool self_is_global{}; // `this` == addresses::camera_game
+    const char* skip_reason{}; // why the enabled rewrite was skipped on the last call (nullptr = applied)
 };
 
 // Installs the hook (anchors must be resolved). Logs and stays disabled on failure.

@@ -72,6 +72,14 @@ void draw_experiment() {
     bool changed = false;
 
     changed |= ImGui::Checkbox("Enable experiment", &e.enabled);
+    if (e.enabled) {
+        ImGui::SameLine();
+        if (s.skip_reason != nullptr) {
+            ImGui::TextColored(ImVec4{1.0f, 0.8f, 0.3f, 1.0f}, "paused: %s", s.skip_reason);
+        } else {
+            ImGui::TextColored(ImVec4{0.4f, 1.0f, 0.4f, 1.0f}, "active");
+        }
+    }
     ImGui::TextDisabled("Rewrite these copies after the game's update:");
     bool main = (e.copies & core::camera::COPY_MAIN) != 0;
     bool c1 = (e.copies & core::camera::COPY_1) != 0;
@@ -98,7 +106,8 @@ void draw_experiment() {
     }
 
     ImGui::TextDisabled("The game's own values are restored before each update, so the rewrite only affects");
-    ImGui::TextDisabled("rendering and does not compound. +F0/+100 is the copy the renderer uses.");
+    ImGui::TextDisabled("rendering and does not compound. +140/+150 is the copy the renderer uses.");
+    ImGui::TextDisabled("Paused automatically outside gameplay (camera mode != 0, no player, camera cuts).");
 }
 } // namespace
 
