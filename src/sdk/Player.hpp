@@ -44,10 +44,6 @@ public:
     // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max.
     bool set_hp(int32_t hp) const;
 
-    // Game thread only. Rebuilds the weapon entities from the equipped-weapons table, like the game does when the
-    // menu closes (PlayerCreateWeapons anchor). Refused (false) unless the player is idle / moving / running
-    // (action states 0..3), the context the game itself uses; SEH-guarded.
-    bool refresh_weapons() const;
 
 private:
     Player(Entity entity, uintptr_t behavior)
@@ -85,8 +81,9 @@ std::optional<PodPrograms> pod_programs();
 // Writes (game thread only). Both were tested live on 2026-12-02 by writing the arrays directly:
 // - a Pod program applies immediately (the game reads it when the program is used); 0 = no program, 1..24 = programs
 //   (the owned-program list holds item ids 2001..2024; any id in that range works, owned or not);
-// - a weapon change shows up after the next pause / menu close (TODO(reversing): the "re-equip" function to apply
-//   it immediately). Only ids from known_weapon_ids() or -1 (empty) are accepted: an unknown id could crash.
+// - a weapon change shows up after the next pause / menu close. Calling PlayerCreateWeapons directly from the game
+//   thread crashed the game a moment later (2026-12-02): the game only calls it while paused, on menu close, between
+//   other calls (+0x940906). TODO(reversing): reproduce that sequence to apply weapons immediately. Only ids from known_weapon_ids() or -1 (empty) are accepted: an unknown id could crash.
 bool set_pod_program(int pod, int32_t program_id);              // pod: 0 = A, 1 = B, 2 = C
 bool set_weapon(int set, int slot, int32_t weapon_id);          // set 0/1, slot 0 = light / 1 = heavy, -1 = empty
 bool is_known_weapon(int32_t weapon_id);

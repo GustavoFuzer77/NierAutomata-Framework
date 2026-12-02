@@ -131,8 +131,7 @@ typedef struct NierFWFunctions {
     bool (*player_set_pod_program)(int32_t pod, int32_t program_id); /* game thread; pod 0..2 (A/B/C), id 0 (none)..24 */
     bool (*player_set_weapon)(int32_t set, int32_t slot, int32_t weapon_id); /* game thread; set 0/1, slot 0 light/1 heavy,
                                                                                  known weapon id or -1; shows up after
-                                                                                 player_refresh_weapons or the next pause */
-    bool (*player_refresh_weapons)(void); /* game thread; rebuilds the weapons now, false if the player is busy */
+                                                                                 the next pause / menu close */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

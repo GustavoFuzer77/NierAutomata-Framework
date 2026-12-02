@@ -216,8 +216,8 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         return sdk::set_pod_program(index, id);
     };
     // Weapon slot: set 1/2, slot "light"/"heavy", id = weapon item id or nil (empty). Returns written, applied:
-    // applied = the weapons were rebuilt now (player idle / moving); otherwise they change at the next pause / menu
-    // close. Raises on bad arguments or unknown weapon ids (they could crash the game).
+    // applied is always false for now (the weapons change at the next pause / menu close; see sdk::set_weapon).
+    // Raises on bad arguments or unknown weapon ids (they could crash the game).
     player_tbl["set_weapon"] = [](int set, const std::string& slot, sol::optional<int32_t> id) -> std::tuple<bool, bool> {
         if (!core::game_thread::is_game_thread()) {
             throw sol::error{"nier.player.set_weapon must be called on the game thread (inside nier.on_update)"};
@@ -233,20 +233,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         if (weapon != -1 && !sdk::is_known_weapon(weapon)) {
             throw sol::error{std::format("nier.player.set_weapon: unknown weapon id {}", weapon)};
         }
-        if (!sdk::set_weapon(set - 1, slot_index, weapon)) {
-            return {false, false};
-        }
-        const auto player = sdk::Player::get();
-        return {true, player && player->refresh_weapons()};
-    };
-    // Rebuilds the weapons from the equipped table now (after several set_weapon calls, or to retry when
-    // set_weapon returned applied = false). Game thread only; false if the player is busy (attacking, ...).
-    player_tbl["refresh_weapons"] = []() -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.refresh_weapons must be called on the game thread (inside nier.on_update)"};
-        }
-        const auto player = sdk::Player::get();
-        return player && player->refresh_weapons();
+        return {sdk::set_weapon(set - 1, slot_index, weapon), false};
     };
     nier["player"] = player_tbl;
 

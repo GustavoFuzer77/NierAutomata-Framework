@@ -102,7 +102,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `on_entity_destroy`). Entity/input events are queued by the hooks and delivered later on those threads.
 - A callback that errors is disabled (logged once, shown in the Scripts tab); load errors don't stop other scripts.
 - `nier.log(...)`/`print`, `nier.get_player()` (snapshot table, incl. `action_state`/`action_substate`: 0/1 idle, 2 moving, 3 running, 16/20 light/heavy attack, 18 evade;
-  stats `character`/`model_id`/`hp`/`hp_max`/`level`/`max_level`/`exp`/`money`, `weapon_set` + `weapons[set].light/heavy` item ids, `pod` + `pod_programs.A/B/C`), `nier.player.set_hp/set_money/set_pod_program/set_weapon/refresh_weapons` (game thread; set_weapon rebuilds the weapons through the PlayerCreateWeapons anchor when the player is idle/moving), `nier.get_player_entity()`, `nier.get_entities([class])`,
+  stats `character`/`model_id`/`hp`/`hp_max`/`level`/`max_level`/`exp`/`money`, `weapon_set` + `weapons[set].light/heavy` item ids, `pod` + `pod_programs.A/B/C`), `nier.player.set_hp/set_money/set_pod_program/set_weapon` (game thread; a weapon shows up at the next pause: calling the PlayerCreateWeapons anchor directly crashed the game), `nier.get_player_entity()`, `nier.get_entities([class])`,
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder).
 - `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
@@ -158,7 +158,7 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
 - `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
   on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
-  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon / player_refresh_weapons. API version 1.1.
+  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon. API version 1.1.
 - Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
   the plugin failed (shown in the Plugins tab).
 - Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).

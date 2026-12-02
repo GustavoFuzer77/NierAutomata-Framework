@@ -16,7 +16,7 @@ nier.on_update(function()
         nier.log("SMOKETEST player setters on game thread =", nier.player.set_hp(100), nier.player.set_money(100))
         -- No game: anchors missing -> false; bad arguments -> Lua error.
         nier.log("SMOKETEST equipment setters on game thread =", nier.player.set_pod_program("C", 1),
-            nier.player.set_weapon(2, "heavy", nil), nier.player.refresh_weapons())
+            nier.player.set_weapon(2, "heavy", nil))
         nier.log("SMOKETEST equipment bad args rejected =", not pcall(nier.player.set_pod_program, "D", 1),
             not pcall(nier.player.set_pod_program, "A", 99), not pcall(nier.player.set_weapon, 3, "light", 1070),
             not pcall(nier.player.set_weapon, 1, "medium", 1070), not pcall(nier.player.set_weapon, 1, "light", 2))

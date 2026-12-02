@@ -7,7 +7,6 @@
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
 #include "Offsets.hpp"
-#include "SehCall.hpp"
 
 #include "Player.hpp"
 
@@ -135,17 +134,6 @@ bool Player::set_hp(int32_t hp) const {
     }
     hp = std::clamp(hp, 0, *max);
     return mem::safe_write<int32_t>(m_behavior + offsets::BehaviorAppBase::health, hp);
-}
-
-bool Player::refresh_weapons() const {
-    const auto fn = addresses::player_create_weapons != nullptr && addresses::player_create_weapons->ok()
-                        ? addresses::player_create_weapons->get()
-                        : std::nullopt;
-    const auto state = mem::safe_read<uint32_t>(m_behavior + offsets::Pl0000::action_state);
-    if (!fn || !state || *state > 3) {
-        return false;
-    }
-    return seh::call_void(*fn, m_behavior);
 }
 
 const char* to_string(Character c) {
