@@ -63,6 +63,7 @@ $required = @(
     "SMOKETEST camera.get =\s+nil",
     "SMOKETEST camera.status =\s+unavailable",
     "SMOKETEST time type =\s+number\s+nonneg =\s+true",
+    "SMOKETEST data_dir absolute =\s+true\s+roundtrip =\s+ok",
     "\[Lua:camera_tweaks\.lua\] camera_tweaks\.lua loaded",
     "SMOKETEST on_input WM_KEYDOWN A",
     "\[Lua:fly\.lua\] fly\.lua loaded",

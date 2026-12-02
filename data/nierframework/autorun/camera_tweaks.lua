@@ -9,10 +9,12 @@
 --   idle     anything else (standing / walking).
 -- Special cameras (ship, 2D, top-down) use other camera modes, where the framework pauses the offset.
 --
--- Presets are tweaked in the Scripts tab and saved to nierframework/camera_tweaks.cfg.
--- Uses: nier.camera.set_offset / clear_offset / status, nier.get_player, nier.time.
+-- Presets are tweaked in the Scripts tab. "Save" writes nierframework/camera_tweaks.cfg (loaded at
+-- startup); named profiles live in nierframework/camera_tweaks_profiles.cfg ([name] sections).
+-- Requires NierFramework. Uses: nier.camera.*, nier.get_player, nier.time, nier.data_dir, imgui.*.
 
-local CONFIG_PATH = "nierframework/camera_tweaks.cfg"
+local CONFIG_PATH = nier.data_dir() .. "/camera_tweaks.cfg"
+local PROFILES_PATH = nier.data_dir() .. "/camera_tweaks_profiles.cfg"
 
 local settings = {
     enabled = true,
@@ -26,58 +28,133 @@ local STATES = { "idle", "running", "combat" }
 
 local presets = {
     idle    = { distance = 0.971, shoulder = -0.08, height = -0.25 },
-    running = { distance = 1.071, shoulder = -0.08, height = -0.106 },
+    running = { distance = 0.707, shoulder = -0.026, height = -0.35 },
     combat  = { distance = 1.129, shoulder = 0.00,  height = -0.20 },
 }
 
 -- ---------------------------------------------------------------------------------------------
--- Save / load (plain "key=value" lines)
+-- Save / load (plain "key=value" lines; profiles are "[name]" sections of the same lines)
 -- ---------------------------------------------------------------------------------------------
-local function save()
-    local f, err = io.open(CONFIG_PATH, "w")
-    if not f then
-        nier.log("camera_tweaks: cannot save:", err)
-        return false
-    end
-    f:write("# camera_tweaks presets (written by camera_tweaks.lua)\n")
-    for k, v in pairs(settings) do
-        f:write(string.format("%s=%s\n", k, tostring(v)))
+local SETTING_KEYS = { "enabled", "run_speed", "combat_linger", "combat_states", "blend_time" }
+local PRESET_KEYS = { "distance", "shoulder", "height" }
+
+local function serialize()
+    local lines = {}
+    for _, k in ipairs(SETTING_KEYS) do
+        lines[#lines + 1] = string.format("%s=%s", k, tostring(settings[k]))
     end
     for _, state in ipairs(STATES) do
-        for k, v in pairs(presets[state]) do
-            f:write(string.format("%s.%s=%s\n", state, k, tostring(v)))
+        for _, k in ipairs(PRESET_KEYS) do
+            lines[#lines + 1] = string.format("%s.%s=%s", state, k, tostring(presets[state][k]))
         end
     end
+    return lines
+end
+
+local function apply_line(line)
+    local key, value = line:match("^%s*([%w_%.]+)%s*=%s*(.-)%s*$")
+    if not key then
+        return
+    end
+    local state, field = key:match("^(%w+)%.(%w+)$")
+    if state and presets[state] and presets[state][field] ~= nil then
+        presets[state][field] = tonumber(value) or presets[state][field]
+    elseif settings[key] ~= nil then
+        if type(settings[key]) == "boolean" then
+            settings[key] = value == "true"
+        elseif type(settings[key]) == "string" then
+            settings[key] = value
+        else
+            settings[key] = tonumber(value) or settings[key]
+        end
+    end
+end
+
+local function write_file(path, text)
+    local f, err = io.open(path, "w")
+    if not f then
+        nier.log("camera_tweaks: cannot write", path, err)
+        return false
+    end
+    f:write(text)
     f:close()
     return true
+end
+
+local function save()
+    return write_file(CONFIG_PATH, "# camera_tweaks settings (written by camera_tweaks.lua)\n" .. table.concat(serialize(), "\n") .. "\n")
 end
 
 local function load()
     local f = io.open(CONFIG_PATH, "r")
     if not f then
-        return
+        return false
     end
     for line in f:lines() do
-        local key, value = line:match("^%s*([%w_%.]+)%s*=%s*(.-)%s*$")
-        if key then
-            local state, field = key:match("^(%w+)%.(%w+)$")
-            if state and presets[state] and presets[state][field] ~= nil then
-                presets[state][field] = tonumber(value) or presets[state][field]
-            elseif settings[key] ~= nil then
-                if type(settings[key]) == "boolean" then
-                    settings[key] = value == "true"
-                elseif type(settings[key]) == "string" then
-                    settings[key] = value
-                else
-                    settings[key] = tonumber(value) or settings[key]
-                end
-            end
+        apply_line(line)
+    end
+    f:close()
+    return true
+end
+
+-- Profiles: ordered list of { name = "...", lines = { "key=value", ... } }.
+local profiles = {}
+
+local function read_profiles()
+    profiles = {}
+    local f = io.open(PROFILES_PATH, "r")
+    if not f then
+        return
+    end
+    local current = nil
+    for line in f:lines() do
+        local name = line:match("^%s*%[(.-)%]%s*$")
+        if name then
+            current = { name = name, lines = {} }
+            profiles[#profiles + 1] = current
+        elseif current and line:match("=") then
+            current.lines[#current.lines + 1] = line
         end
     end
     f:close()
 end
 
+local function write_profiles()
+    local out = { "# camera_tweaks profiles (written by camera_tweaks.lua)" }
+    for _, p in ipairs(profiles) do
+        out[#out + 1] = "[" .. p.name .. "]"
+        for _, line in ipairs(p.lines) do
+            out[#out + 1] = line
+        end
+    end
+    return write_file(PROFILES_PATH, table.concat(out, "\n") .. "\n")
+end
+
+local function save_profile(name)
+    for _, p in ipairs(profiles) do
+        if p.name == name then
+            p.lines = serialize()
+            return write_profiles()
+        end
+    end
+    profiles[#profiles + 1] = { name = name, lines = serialize() }
+    return write_profiles()
+end
+
+local function load_profile(p)
+    for _, line in ipairs(p.lines) do
+        apply_line(line)
+    end
+    save() -- the loaded profile becomes the startup settings
+end
+
+local function delete_profile(index)
+    table.remove(profiles, index)
+    return write_profiles()
+end
+
 load()
+read_profiles()
 
 -- ---------------------------------------------------------------------------------------------
 -- State detection
@@ -178,7 +255,13 @@ end)
 -- ---------------------------------------------------------------------------------------------
 -- UI (Scripts tab)
 -- ---------------------------------------------------------------------------------------------
-local save_message, save_message_until = nil, 0
+local message, message_until = nil, 0
+local profile_name = ""
+local pending_delete = nil
+
+local function set_message(text)
+    message, message_until = text, nier.time() + 4
+end
 
 nier.on_draw_ui(function()
     if not imgui.collapsing_header("Camera tweaks") then
@@ -210,13 +293,52 @@ nier.on_draw_ui(function()
     end
 
     imgui.separator()
-    if imgui.button("Save presets") then
-        save_message = save() and ("Saved to " .. CONFIG_PATH) or "Save failed (see log)"
-        save_message_until = nier.time() + 3
+    if imgui.button("Save") then
+        set_message(save() and "Saved (loaded at startup)" or "Save failed (see log)")
     end
-    if save_message and nier.time() < save_message_until then
+    imgui.same_line()
+    if imgui.button("Revert to saved") then
+        set_message(load() and "Reverted to saved settings" or "Nothing saved yet")
+    end
+
+    if imgui.collapsing_header("Profiles") then
+        changed, profile_name = imgui.input_text("Profile name", profile_name)
         imgui.same_line()
-        imgui.text(save_message)
+        if imgui.button("Save as profile") then
+            local name = profile_name:gsub("[%[%]\r\n]", ""):match("^%s*(.-)%s*$")
+            if name == "" then
+                set_message("Type a profile name first")
+            else
+                set_message(save_profile(name) and ("Saved profile '" .. name .. "'") or "Save failed (see log)")
+            end
+        end
+        if #profiles == 0 then
+            imgui.text("No profiles yet.")
+        end
+        for i, p in ipairs(profiles) do
+            if imgui.button("Load##" .. i) then
+                load_profile(p)
+                profile_name = p.name
+                set_message("Loaded profile '" .. p.name .. "'")
+            end
+            imgui.same_line()
+            if pending_delete == i then
+                if imgui.button("Confirm delete##" .. i) then
+                    local name = p.name
+                    pending_delete = nil
+                    set_message(delete_profile(i) and ("Deleted profile '" .. name .. "'") or "Delete failed (see log)")
+                    break
+                end
+            elseif imgui.button("Delete##" .. i) then
+                pending_delete = i
+            end
+            imgui.same_line()
+            imgui.text(p.name)
+        end
+    end
+
+    if message and nier.time() < message_until then
+        imgui.text(message)
     end
 end)
 

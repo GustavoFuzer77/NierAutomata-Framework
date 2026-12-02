@@ -4,6 +4,7 @@
 #include <spdlog/spdlog.h>
 
 #include "core/Memory.hpp"
+#include "core/Paths.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 
@@ -73,6 +74,22 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     };
 
+    // Absolute path (UTF-8, '/' separators, no trailing slash) of the nierframework folder next to the
+    // game exe. Use it for files a script reads/writes: the process working directory is not the game
+    // folder when launched from Steam, so relative paths fail.
+    nier["data_dir"] = [] {
+        static const std::string dir = [] {
+            auto s = paths::to_utf8(paths::framework_dir());
+            for (auto& c : s) {
+                if (c == '\\') {
+                    c = '/';
+                }
+            }
+            return s;
+        }();
+        return dir;
+    };
+
     nier["log"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
 
     // Snapshot of the controlled character, or nil when unavailable (menus, loading, anchors failed).
@@ -134,6 +151,15 @@ void bind_imgui(sol::state& lua) {
         require_imgui("checkbox");
         const bool changed = ImGui::Checkbox(label.c_str(), &value);
         return {changed, value};
+    };
+
+    // Returns changed, new_text (single line, up to 255 bytes).
+    imgui["input_text"] = [](const std::string& label, const std::string& text) -> std::tuple<bool, std::string> {
+        require_imgui("input_text");
+        char buf[256]{};
+        text.copy(buf, sizeof(buf) - 1);
+        const bool changed = ImGui::InputText(label.c_str(), buf, sizeof(buf));
+        return {changed, std::string{buf}};
     };
 
     // Returns changed, new_value

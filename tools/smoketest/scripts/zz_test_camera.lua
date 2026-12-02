@@ -13,4 +13,18 @@ nier.on_frame(function()
     nier.camera.clear_offset()
     local t = nier.time()
     nier.log("SMOKETEST time type =", type(t), "nonneg =", t >= 0)
+    -- data_dir must be absolute and writable (scripts can't rely on the working directory).
+    local path = nier.data_dir() .. "/zz_test_data_dir.tmp"
+    local f = io.open(path, "w")
+    if f then
+        f:write("ok")
+        f:close()
+        f = io.open(path, "r")
+    end
+    local content = f and f:read("a")
+    if f then
+        f:close()
+    end
+    os.remove(path)
+    nier.log("SMOKETEST data_dir absolute =", nier.data_dir():match("^%a:/") ~= nil, "roundtrip =", content)
 end)

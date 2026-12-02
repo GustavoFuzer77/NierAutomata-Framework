@@ -20,6 +20,12 @@
 --   nier.get_entity(handle)        Entity or nil
 --   nier.is_game_thread()
 --   nier.time()                    seconds (monotonic, fractional) for speeds / timers / blends
+--   nier.data_dir()                absolute path of the nierframework folder ("C:/.../nierframework");
+--                                  use it for your files: io.open(nier.data_dir() .. "/my_mod.cfg", "w")
+--                                  (relative paths depend on the working dir, which is not the game folder)
+--
+-- UI (only inside nier.on_draw_ui): imgui.text / text_colored / button / checkbox / slider_float /
+--   input_text(label, text) -> changed, text / collapsing_header / same_line / separator
 --
 -- Camera (any thread; see camera_tweaks.lua):
 --   nier.camera.get()              snapshot { position, target, distance, desired_distance, pitch, yaw, mode } or nil
