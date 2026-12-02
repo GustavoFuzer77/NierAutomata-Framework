@@ -65,7 +65,7 @@ void bind_game(sol::state& lua, sol::table nier) {
         return v ? sol::optional<bool>{*v} : sol::nullopt;
     };
 
-    // Speed category 0 (1.0 = normal). Observed live: changes the player; world/camera unaffected. nil if unavailable.
+    // Character speed = speed category 0 (1.0 = normal): player and enemies; camera/world unaffected. nil if unavailable.
     game["get_speed"] = []() -> sol::optional<float> {
         const auto v = sdk::game::speed();
         return v ? sol::optional<float>{*v} : sol::nullopt;

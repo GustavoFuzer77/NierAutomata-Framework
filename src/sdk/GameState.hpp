@@ -29,8 +29,8 @@ std::optional<bool> is_loading();
 // true while the pause menu is open (also when the game auto-pauses on focus loss). nullopt if unavailable.
 std::optional<bool> is_paused();
 
-// Speed category 0 of the speed manager (1.0 = normal). Build 0x6AC89519, observed live: changes the player;
-// camera and world did not change (they ignore the manager); enemies not checked yet. NOT a global game speed.
+// Character speed: speed category 0 of the speed manager (1.0 = normal). Build 0x6AC89519, observed live: slows/speeds
+// the player and the enemies; camera and world did not change (they ignore the manager). NOT a global game speed.
 // nullopt if the SpeedManager anchor failed.
 inline constexpr float MIN_SPEED = 0.05f;
 inline constexpr float MAX_SPEED = 4.0f;

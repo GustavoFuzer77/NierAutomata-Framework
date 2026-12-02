@@ -38,7 +38,7 @@
 -- Game state (any thread):
 --   nier.game.is_loading()         true while a level/area loads (fast travel, load game); nil if unavailable
 --   nier.game.is_paused()          true while the pause menu is open (the game also pauses on focus loss)
---   nier.game.get_speed()          speed category 0, 1.0 = normal: changes the player, NOT the camera/world (nil if unavailable)
+--   nier.game.get_speed()          character speed (player and enemies), 1.0 = normal; NOT the camera/world (nil if unavailable)
 --   nier.game.set_speed(x)         game thread only (on_update); 0.05..4.0; stays until changed (reset with 1.0)
 --   nier.game.flag(group, bit)     the game's own flag words, group = "STA" | "STP" | "GAME" | "DISP"
 --   nier.game.flags(group)         array of set bits (watch them live in the Game tab)

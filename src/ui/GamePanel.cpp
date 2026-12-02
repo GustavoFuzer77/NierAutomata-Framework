@@ -37,11 +37,11 @@ void draw_game_panel() {
         ImGui::TextColored(WARN, "Pause state unavailable (PauseState anchor)");
     }
 
-    ImGui::SeparatorText("Game speed");
+    ImGui::SeparatorText("Character speed");
     if (const auto current = speed()) {
         float value = *current;
         ImGui::SetNextItemWidth(220.0f);
-        if (ImGui::SliderFloat("Speed", &value, MIN_SPEED, MAX_SPEED, "%.2fx", ImGuiSliderFlags_AlwaysClamp)) {
+        if (ImGui::SliderFloat("Character speed", &value, MIN_SPEED, MAX_SPEED, "%.2fx", ImGuiSliderFlags_AlwaysClamp)) {
             core::game_thread::run_on_game_thread([value] { set_speed(value); });
         }
         ImGui::SameLine();
@@ -49,10 +49,10 @@ void draw_game_panel() {
             core::game_thread::run_on_game_thread([] { set_speed(1.0f); });
         }
         const auto eff = effective_speed(0);
-        ImGui::TextDisabled("Speed category 0: changes the player (camera/world unaffected; enemies unverified). Effective this frame: %.3f. Lua: nier.game.get_speed / set_speed.",
+        ImGui::TextDisabled("Character speed (speed category 0): player and enemies; camera/world unaffected. Effective this frame: %.3f. Lua: nier.game.get_speed / set_speed.",
             eff.value_or(0.0f));
     } else {
-        ImGui::TextColored(WARN, "Game speed unavailable (SpeedManager anchor)");
+        ImGui::TextColored(WARN, "Character speed unavailable (SpeedManager anchor)");
     }
 
     ImGui::SeparatorText("Game flag words (set bits, live)");
