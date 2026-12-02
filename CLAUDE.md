@@ -110,7 +110,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
 - `nier.game.is_loading/is_paused/get_speed/set_speed/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading),
   PauseState anchor (bit 0x20 = pause menu open, incl. auto-pause on focus loss), SpeedManager anchor (category 0 of 4
-  cascading speed categories = global game speed; set_speed game thread only, 0.05..4.0) and the
+  cascading speed categories; observed: changes the player, not camera/world, enemies unverified; set_speed game thread only, 0.05..4.0) and the
   game's flag words STA/STP/GAME/DISP (GameFlags anchor; bit n = word n>>5, mask 0x80000000>>(n&31), exactly what
   the `MiscState.<GROUP>_CK/_ON/_OFF` script functions do). Observed: STP 176 = loading, GAME 24 = talking.
 - Script functions (src/sdk/ScriptCatalog, ScriptSignature): every node of the game's script-function list is a

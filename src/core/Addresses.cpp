@@ -103,7 +103,8 @@ void register_all(core::AnchorResolver& r) {
     // --- Speed manager -------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02): global object with 4 speed categories.
     // Every frame (+0x14BFF0, skipped while paused) it does running = frame_time(+0xB0); for each category
-    // running *= requested; effective = running * extra. Category 0 therefore scales the whole game.
+    // running *= requested; effective = running * extra. Objects with category >= 4 ignore the manager (1.0).
+    // Observed live: category 0 changes the player; camera/world did not change (enemies: not checked yet).
     // Writing category 0 to 0.3 / 2.0 was validated live (effective values of categories 0 and 3 followed).
     // Primary: the Overclock slow-motion code, "lea rcx,[M] / mov edx,1 / mulss xmm2,[rdi+5C]" (+0x8328AE).
     // Fallback: main loop "movss xmm0,[M+B0] / mulss xmm0,[1/60] / call frame_update" (+0x9D524E).
