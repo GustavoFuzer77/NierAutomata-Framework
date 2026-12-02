@@ -38,7 +38,8 @@ Copyright (C) 2026 Gustavo Fuzer.
 NierFramework is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License v3.0](LICENSE).
 Forks and redistributed builds must keep this notice, ship their source under the same license
-and state what they changed. Third-party code keeps its own license, see
+and state what they changed. Native plugins built against the API (`include/nierframework/API.h`)
+run inside the framework and are covered by the same license. Third-party code keeps its own license, see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 "NierFramework" is the name of the official project. Modified versions must not be presented
