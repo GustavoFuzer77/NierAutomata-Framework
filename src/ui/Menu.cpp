@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <utility>
+
 #include <imgui.h>
 
 #include "AnchorsPanel.hpp"
@@ -8,11 +11,13 @@
 #include "PlayerPanel.hpp"
 #include "PluginsPanel.hpp"
 #include "ScriptsPanel.hpp"
+#include "api/lua/ScriptRunner.hpp"
+#include "api/plugin/PluginLoader.hpp"
+#include "core/AnchorResolver.hpp"
 #include "core/Config.hpp"
 #include "core/Framework.hpp"
 #include "core/GameThread.hpp"
 #include "core/ScriptFunctionTable.hpp"
-#include "sdk/ScriptFunctions.hpp"
 #include "core/HookManager.hpp"
 #include "core/Version.hpp"
 
@@ -20,23 +25,25 @@
 
 namespace nierfw::ui {
 namespace {
-void draw_general_tab() {
-    ImGui::Text("NierFramework %s", NIERFW_VERSION_STRING);
-    ImGui::TextDisabled("Insert: toggle menu");
-    ImGui::Separator();
+// Supported game builds (PE timestamp), see "Known game builds" in CLAUDE.md.
+bool is_known_build(uint32_t timestamp) {
+    return timestamp == 0x6AC89519;
+}
 
+const ImVec4 GREEN{0.4f, 1.0f, 0.4f, 1.0f};
+const ImVec4 YELLOW{1.0f, 0.8f, 0.3f, 1.0f};
+const ImVec4 RED{1.0f, 0.4f, 0.4f, 1.0f};
+
+bool g_developer_tabs = false;
+
+void draw_diagnostics() {
     if (g_framework != nullptr) {
         const auto& game = g_framework->game_info();
-        ImGui::Text("Executable: %s", game.exe_name.c_str());
-        ImGui::Text("Base: 0x%llX  Size: 0x%X", static_cast<unsigned long long>(game.base), game.size_of_image);
-        ImGui::Text("PE timestamp: 0x%08X", game.timestamp);
+        ImGui::Text("Base: 0x%llX  Size: 0x%X  PE timestamp: 0x%08X", static_cast<unsigned long long>(game.base), game.size_of_image,
+            game.timestamp);
     }
 
-    ImGui::Separator();
-    ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
-
     // Game-thread diagnostics: which thread runs game logic and where on_update comes from.
-    ImGui::Separator();
     const auto gt = core::game_thread::stats();
     ImGui::Text("Tick source: %s   (game thread id: %u)", core::game_thread::to_string(gt.source), gt.game_tid);
     ImGui::Text("GameUpdate: %.1f/s  tid %u%s  (total %llu)", gt.update_rate, gt.update_tid, gt.update_tid_stable ? "" : " [varies]",
@@ -51,21 +58,72 @@ void draw_general_tab() {
         summary = core::script_table::summarize();
         last = ImGui::GetTime();
     }
-    ImGui::Separator();
     if (!summary.available) {
         ImGui::TextDisabled("Script functions: table unavailable");
     } else {
         ImGui::Text("Script functions: %zu nodes, %zu point into code, list %s", summary.nodes, summary.functions_in_code,
             summary.cycle_closed ? "closed (circular)" : "NOT closed");
     }
-    for (const auto& k : sdk::script::known()) {
-        const auto addr = sdk::script::address_of(k.name);
-        if (addr) {
-            ImGui::BulletText("%s  %s  -> +0x%llX", k.name, k.signature,
-                static_cast<unsigned long long>(*addr - (g_framework != nullptr ? g_framework->game_info().base : 0)));
+}
+
+void draw_general_tab() {
+    ImGui::Text("NierFramework %s", NIERFW_VERSION_STRING);
+    ImGui::SameLine();
+    ImGui::TextDisabled("  Insert: open / close this menu");
+    ImGui::Separator();
+
+    // Game build.
+    if (g_framework != nullptr) {
+        const auto& game = g_framework->game_info();
+        if (is_known_build(game.timestamp)) {
+            ImGui::TextColored(GREEN, "Game: %s (supported build)", game.exe_name.c_str());
         } else {
-            ImGui::BulletText("%s  %s  -> not found", k.name, k.signature);
+            ImGui::TextColored(YELLOW, "Game: %s (unknown build 0x%08X: some features may be disabled)", game.exe_name.c_str(),
+                game.timestamp);
         }
+    }
+
+    // Game addresses found at startup.
+    size_t ok = 0;
+    size_t failed = 0;
+    size_t total = 0;
+    for (const auto& a : core::AnchorResolver::get().anchors()) {
+        ++total;
+        ok += a.status() == core::AnchorStatus::Ok ? 1 : 0;
+        failed += a.status() == core::AnchorStatus::Failed ? 1 : 0;
+    }
+    if (ok + failed < total) {
+        ImGui::TextDisabled("Features: finding game addresses...");
+    } else if (failed == 0) {
+        ImGui::TextColored(GREEN, "Features: all available (%zu/%zu game addresses found)", ok, total);
+    } else {
+        ImGui::TextColored(YELLOW, "Features: %zu/%zu game addresses found, features that need the others are disabled", ok, total);
+    }
+
+    // Mods.
+    const auto scripts = lua::ScriptRunner::get().scripts();
+    const auto script_errors = std::count_if(scripts.begin(), scripts.end(), [](const auto& s) { return !s.loaded || !s.error.empty(); });
+    const auto plugins = plugin::plugins();
+    const auto plugin_errors = std::count_if(plugins.begin(), plugins.end(), [](const auto& p) { return !p.initialized; });
+    ImGui::Text("Scripts: %zu", scripts.size());
+    if (script_errors > 0) {
+        ImGui::SameLine();
+        ImGui::TextColored(RED, "(%lld with errors, see Scripts)", static_cast<long long>(script_errors));
+    }
+    ImGui::SameLine();
+    ImGui::Text("   Plugins: %zu", plugins.size());
+    if (plugin_errors > 0) {
+        ImGui::SameLine();
+        ImGui::TextColored(RED, "(%lld failed, see Plugins)", static_cast<long long>(plugin_errors));
+    }
+
+    ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+
+    ImGui::Spacing();
+    if (ImGui::CollapsingHeader("Diagnostics")) {
+        draw_diagnostics();
+        ImGui::Checkbox("Show developer tabs (Anchors, Hooks, Entities, Camera)", &g_developer_tabs);
+        ImGui::TextDisabled("Set DeveloperMode=1 under [Debug] in nierframework/config.ini to show them at startup.");
     }
 }
 
@@ -94,10 +152,17 @@ void draw_hooks_tab() {
 } // namespace
 
 void draw(bool menu_open) {
+    static bool initialized = false;
+    if (!initialized) {
+        g_developer_tabs = config::get().developer_mode;
+        initialized = true;
+    }
+
     if (config::get().ui_self_test) {
         // Smoke-test mode: every panel, every frame, each in its own window.
         const std::pair<const char*, void (*)()> panels[] = {
             {"selftest: General", &draw_general_tab},
+            {"selftest: Diagnostics", &draw_diagnostics},
             {"selftest: Player", &draw_player_panel},
             {"selftest: Camera", &draw_camera_panel},
             {"selftest: Game", &draw_game_panel},
@@ -126,49 +191,36 @@ void draw(bool menu_open) {
 
     if (ImGui::Begin("NierFramework")) {
         if (ImGui::BeginTabBar("tabs")) {
-            if (ImGui::BeginTabItem("General")) {
-                draw_general_tab();
-                ImGui::EndTabItem();
+            const std::pair<const char*, void (*)()> tabs[] = {
+                {"General", &draw_general_tab},
+                {"Player", &draw_player_panel},
+                {"Game", &draw_game_panel},
+                {"Functions", &draw_functions_panel},
+                {"Scripts", &draw_scripts_panel},
+                {"Plugins", &draw_plugins_panel},
+                {"Log", &draw_log_console},
+            };
+            for (const auto& [name, fn] : tabs) {
+                if (ImGui::BeginTabItem(name)) {
+                    fn();
+                    ImGui::EndTabItem();
+                }
             }
-            if (ImGui::BeginTabItem("Player")) {
-                draw_player_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Camera")) {
-                draw_camera_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Game")) {
-                draw_game_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Functions")) {
-                draw_functions_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Entities")) {
-                draw_entity_explorer();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Scripts")) {
-                draw_scripts_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Plugins")) {
-                draw_plugins_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Log")) {
-                draw_log_console();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Anchors")) {
-                draw_anchors_panel();
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Hooks")) {
-                draw_hooks_tab();
-                ImGui::EndTabItem();
+
+            // Developer tabs: SDK / reversing tools, hidden from players.
+            if (g_developer_tabs) {
+                const std::pair<const char*, void (*)()> dev_tabs[] = {
+                    {"Entities", &draw_entity_explorer},
+                    {"Camera", &draw_camera_panel},
+                    {"Anchors", &draw_anchors_panel},
+                    {"Hooks", &draw_hooks_tab},
+                };
+                for (const auto& [name, fn] : dev_tabs) {
+                    if (ImGui::BeginTabItem(name)) {
+                        fn();
+                        ImGui::EndTabItem();
+                    }
+                }
             }
             ImGui::EndTabBar();
         }

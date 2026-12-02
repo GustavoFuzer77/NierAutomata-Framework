@@ -55,7 +55,10 @@ void draw_game_panel() {
         ImGui::TextColored(WARN, "Character speed unavailable (SpeedManager anchor)");
     }
 
-    ImGui::SeparatorText("Game flag words (set bits, live)");
+    ImGui::Spacing();
+    if (!ImGui::CollapsingHeader("Advanced: game flag words")) {
+        return;
+    }
     ImGui::TextDisabled("What the game's MiscState.<GROUP>_CK script functions read. Lua: nier.game.flag / flags / set_flag.");
     ImGui::TextDisabled("Observed: STP %u = loading, GAME %u = talking to an NPC.", known::STP_LOADING, known::GAME_TALKING);
 
