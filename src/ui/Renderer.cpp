@@ -55,7 +55,10 @@ LRESULT CALLBACK wndproc_hook(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
             core::EventBus::get().dispatch_input(core::InputEvent{msg, static_cast<uint64_t>(wparam), static_cast<int64_t>(lparam)});
         }
 
-        ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam);
+        {
+            core::input::AllowOwnReads allow{}; // ImGui reads modifier keys (GetKeyState) while handling messages
+            ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam);
+        }
 
         // While the menu is open, keep window input away from the game. DirectInput / XInput /
         // GetAsyncKeyState reads are blocked separately (core/InputHooks).
@@ -239,7 +242,10 @@ void on_present(IDXGISwapChain* swapchain) {
     }
 
     ImGui_ImplDX11_NewFrame();
-    ImGui_ImplWin32_NewFrame();
+    {
+        core::input::AllowOwnReads allow{};
+        ImGui_ImplWin32_NewFrame();
+    }
     ImGui::NewFrame();
 
     ImGui::GetIO().MouseDrawCursor = g_menu_open;

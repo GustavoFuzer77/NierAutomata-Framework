@@ -2,6 +2,7 @@
 #include <cstring>
 #include <intrin.h>
 #include <mutex>
+#include <string>
 
 #include <Windows.h>
 #include <Unknwn.h>
@@ -26,6 +27,8 @@ constexpr size_t DEVICE_GET_DEVICE_DATA = 10;
 
 std::atomic_bool g_blocked{false};
 uintptr_t g_game_begin{}, g_game_end{};
+uintptr_t g_self_begin{}, g_self_end{}; // this framework's own module (dinput8.dll)
+thread_local int t_allow_depth = 0;     // > 0 inside an AllowOwnReads scope
 
 safetyhook::InlineHook* g_get_async_key_state{};
 safetyhook::InlineHook* g_get_key_state{};
@@ -35,26 +38,48 @@ safetyhook::InlineHook* g_get_device_state{};
 safetyhook::InlineHook* g_get_device_data{};
 std::mutex g_dinput_mutex{};
 
-// Logs the first time each API is actually blocked (also what the smoke test checks for).
-void note_blocked(std::atomic_bool& once, const char* api) {
+std::string module_name_of(uintptr_t address) {
+    HMODULE module{};
+    wchar_t path[MAX_PATH]{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(address), &module) ||
+        GetModuleFileNameW(module, path, MAX_PATH) == 0) {
+        return "<unknown>";
+    }
+    const std::wstring w{path};
+    const auto name = w.substr(w.find_last_of(L"\\/") + 1);
+    std::string out{};
+    for (const auto c : name) {
+        out.push_back(c < 0x80 ? static_cast<char>(c) : '?'); // module names are ASCII in practice
+    }
+    return out;
+}
+
+// Logs the first time each API is actually blocked (also what the smoke test checks for), with the caller's module:
+// hooks of other software (e.g. the Steam overlay) sit between the game and ours, so the caller isn't always the exe.
+void note_blocked(std::atomic_bool& once, const char* api, void* return_address) {
     if (!once.exchange(true)) {
-        spdlog::info("[Input] menu open: blocking game reads of {}", api);
+        const auto ra = reinterpret_cast<uintptr_t>(return_address);
+        const bool exe = ra >= g_game_begin && ra < g_game_end;
+        spdlog::info("[Input] menu open: blocking game reads of {} (caller: {})", api, exe ? "game exe" : module_name_of(ra));
     }
 }
 
-bool from_game(void* return_address) {
+bool from_self(void* return_address) {
     const auto ra = reinterpret_cast<uintptr_t>(return_address);
-    return ra >= g_game_begin && ra < g_game_end;
+    return ra >= g_self_begin && ra < g_self_end;
 }
 
+// While the menu is open every read is hidden except our own (ImGui, the Insert hotkey). Checking for "called from the
+// exe" is not enough: the Steam overlay hooks the same functions and calls ours from its own module.
 bool should_block(void* return_address) {
-    return g_blocked.load(std::memory_order_relaxed) && from_game(return_address);
+    return g_blocked.load(std::memory_order_relaxed) && t_allow_depth == 0 && !from_self(return_address);
 }
 
 SHORT WINAPI get_async_key_state_hook(int vk) {
     static std::atomic_bool once{false};
     if (should_block(_ReturnAddress())) {
-        note_blocked(once, "GetAsyncKeyState");
+        note_blocked(once, "GetAsyncKeyState", _ReturnAddress());
         return 0;
     }
     return g_get_async_key_state->original<decltype(&get_async_key_state_hook)>()(vk);
@@ -63,7 +88,7 @@ SHORT WINAPI get_async_key_state_hook(int vk) {
 SHORT WINAPI get_key_state_hook(int vk) {
     static std::atomic_bool once{false};
     if (should_block(_ReturnAddress())) {
-        note_blocked(once, "GetKeyState");
+        note_blocked(once, "GetKeyState", _ReturnAddress());
         return 0;
     }
     return g_get_key_state->original<decltype(&get_key_state_hook)>()(vk);
@@ -71,11 +96,12 @@ SHORT WINAPI get_key_state_hook(int vk) {
 
 DWORD WINAPI xinput_get_state_hook(DWORD index, XINPUT_STATE* state) {
     static std::atomic_bool once{false};
-    const bool block = should_block(_ReturnAddress());
+    void* const caller = _ReturnAddress();
+    const bool block = should_block(caller);
     const auto result = g_xinput_get_state->original<decltype(&xinput_get_state_hook)>()(index, state);
 
     if (block && result == ERROR_SUCCESS && state != nullptr) {
-        note_blocked(once, "XInputGetState");
+        note_blocked(once, "XInputGetState", caller);
         // Keep the packet number (connection stays "alive"), report no buttons / centered sticks.
         std::memset(&state->Gamepad, 0, sizeof(state->Gamepad));
     }
@@ -84,11 +110,12 @@ DWORD WINAPI xinput_get_state_hook(DWORD index, XINPUT_STATE* state) {
 
 HRESULT WINAPI get_device_state_hook(void* device, DWORD size, void* data) {
     static std::atomic_bool once{false};
-    const bool block = should_block(_ReturnAddress());
+    void* const caller = _ReturnAddress();
+    const bool block = should_block(caller);
     const auto hr = g_get_device_state->original<decltype(&get_device_state_hook)>()(device, size, data);
 
     if (block && SUCCEEDED(hr) && data != nullptr) {
-        note_blocked(once, "IDirectInputDevice8::GetDeviceState");
+        note_blocked(once, "IDirectInputDevice8::GetDeviceState", caller);
         std::memset(data, 0, size); // no keys / buttons, zero mouse deltas
     }
     return hr;
@@ -96,12 +123,13 @@ HRESULT WINAPI get_device_state_hook(void* device, DWORD size, void* data) {
 
 HRESULT WINAPI get_device_data_hook(void* device, DWORD object_size, void* data, DWORD* in_out, DWORD flags) {
     static std::atomic_bool once{false};
-    const bool block = should_block(_ReturnAddress());
+    void* const caller = _ReturnAddress();
+    const bool block = should_block(caller);
     const auto hr = g_get_device_data->original<decltype(&get_device_data_hook)>()(device, object_size, data, in_out, flags);
 
     // data == nullptr is a flush/peek of the buffer count: leave those alone.
     if (block && SUCCEEDED(hr) && data != nullptr && in_out != nullptr) {
-        note_blocked(once, "IDirectInputDevice8::GetDeviceData");
+        note_blocked(once, "IDirectInputDevice8::GetDeviceData", caller);
         *in_out = 0; // buffered events are consumed but not reported
     }
     return hr;
@@ -135,7 +163,17 @@ HRESULT WINAPI create_device_hook(void* self, const GUID& guid, void** device, I
 } // namespace
 
 void set_blocked(bool blocked) {
-    g_blocked = blocked;
+    if (g_blocked.exchange(blocked) != blocked) {
+        spdlog::debug("[Input] game input {}", blocked ? "blocked (menu open)" : "unblocked");
+    }
+}
+
+AllowOwnReads::AllowOwnReads() {
+    ++t_allow_depth;
+}
+
+AllowOwnReads::~AllowOwnReads() {
+    --t_allow_depth;
 }
 
 bool blocked() {
@@ -152,6 +190,15 @@ void install_hooks() {
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(exe + reinterpret_cast<const IMAGE_DOS_HEADER*>(exe)->e_lfanew);
     g_game_begin = exe;
     g_game_end = exe + nt->OptionalHeader.SizeOfImage;
+
+    HMODULE self{};
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&install_hooks), &self)) {
+        const auto base = reinterpret_cast<uintptr_t>(self);
+        const auto self_nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+        g_self_begin = base;
+        g_self_end = base + self_nt->OptionalHeader.SizeOfImage;
+    }
 
     auto& hooks = HookManager::get();
 
