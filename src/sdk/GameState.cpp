@@ -126,6 +126,44 @@ std::optional<bool> is_paused() {
     return v ? std::optional{(*v & offsets::PauseState::menu_open) != 0} : std::nullopt;
 }
 
+namespace {
+std::optional<uintptr_t> speed_manager() {
+    if (addresses::speed_manager == nullptr) {
+        return std::nullopt;
+    }
+    const auto a = addresses::speed_manager->get();
+    return a ? std::optional<uintptr_t>{*a} : std::nullopt;
+}
+} // namespace
+
+std::optional<float> speed() {
+    const auto m = speed_manager();
+    return m ? mem::safe_read<float>(*m + offsets::SpeedManager::requested) : std::nullopt;
+}
+
+std::optional<float> effective_speed(uint32_t category) {
+    namespace sm = offsets::SpeedManager;
+    const auto m = speed_manager();
+    if (!m || category >= sm::categories) {
+        return std::nullopt;
+    }
+    return mem::safe_read<float>(*m + sm::effective + category * sm::entry_stride);
+}
+
+bool set_speed(float value) {
+    if (!core::game_thread::is_game_thread() || !(value >= MIN_SPEED && value <= MAX_SPEED)) {
+        return false;
+    }
+    const auto m = speed_manager();
+    const auto addr = m ? *m + offsets::SpeedManager::requested : 0;
+    if (!m || !mem::safe_read<float>(addr)) {
+        return false;
+    }
+    // Aligned 32-bit store: the game reads it once per frame on this same thread.
+    *reinterpret_cast<volatile float*>(addr) = value;
+    return true;
+}
+
 std::optional<bool> is_loading() {
     if (addresses::loading_flag == nullptr) {
         return std::nullopt;

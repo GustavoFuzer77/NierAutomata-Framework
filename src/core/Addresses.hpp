@@ -16,6 +16,7 @@ inline core::Anchor* pl_hud_ctrl{};           // player HUD controller (global o
 inline core::Anchor* game_flags{};            // uint32[] STA flag words; STP/GAME/DISP follow (offsets::GameFlags)
 inline core::Anchor* loading_flag{};          // int32: 0 while a level is loading, 1 otherwise
 inline core::Anchor* pause_state{};           // uint32 state bits, 0x20 = pause menu open (offsets::PauseState)
+inline core::Anchor* speed_manager{};         // game speed manager: 4 cascading speed categories (offsets::SpeedManager)
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)

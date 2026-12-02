@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 
+#include "core/GameThread.hpp"
 #include "sdk/GameState.hpp"
 #include "sdk/ScriptCatalog.hpp"
 
@@ -34,6 +35,24 @@ void draw_game_panel() {
         ImGui::TextColored(*paused ? WARN : OK, "Pause menu: %s", *paused ? "open" : "closed");
     } else {
         ImGui::TextColored(WARN, "Pause state unavailable (PauseState anchor)");
+    }
+
+    ImGui::SeparatorText("Game speed");
+    if (const auto current = speed()) {
+        float value = *current;
+        ImGui::SetNextItemWidth(220.0f);
+        if (ImGui::SliderFloat("Speed", &value, MIN_SPEED, MAX_SPEED, "%.2fx", ImGuiSliderFlags_AlwaysClamp)) {
+            core::game_thread::run_on_game_thread([value] { set_speed(value); });
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reset (1.0)")) {
+            core::game_thread::run_on_game_thread([] { set_speed(1.0f); });
+        }
+        const auto eff = effective_speed(0);
+        ImGui::TextDisabled("Speed category 0 (scales the whole game). Effective this frame: %.3f. Lua: nier.game.get_speed / set_speed.",
+            eff.value_or(0.0f));
+    } else {
+        ImGui::TextColored(WARN, "Game speed unavailable (SpeedManager anchor)");
     }
 
     ImGui::SeparatorText("Game flag words (set bits, live)");

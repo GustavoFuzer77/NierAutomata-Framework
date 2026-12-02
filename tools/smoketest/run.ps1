@@ -69,6 +69,7 @@ $required = @(
     "SMOKETEST game.flags count =\s+0",
     "SMOKETEST game.flag bad group ok =\s+false\s+msg =\s+true",
     "SMOKETEST game.set_flag off-thread ok =\s+false",
+    "SMOKETEST game.get_speed =\s+nil\s+set_speed off-thread ok =\s+false",
     "SMOKETEST script.list count =\s+0\s+get =\s+nil",
     "SMOKETEST on_input WM_KEYDOWN A",
     "\[Lua:fly\.lua\] fly\.lua loaded",

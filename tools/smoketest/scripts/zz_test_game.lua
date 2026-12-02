@@ -13,5 +13,7 @@ nier.on_frame(function()
     nier.log("SMOKETEST game.flag bad group ok =", ok, "msg =", err and err:match("unknown flag group") ~= nil)
     ok = pcall(nier.game.set_flag, "DISP", 1, true) -- render thread -> must error, not write
     nier.log("SMOKETEST game.set_flag off-thread ok =", ok)
+    ok = pcall(nier.game.set_speed, 0.5) -- render thread -> must error, not write
+    nier.log("SMOKETEST game.get_speed =", nier.game.get_speed(), "set_speed off-thread ok =", ok)
     nier.log("SMOKETEST script.list count =", #nier.script.list(), "get =", nier.script.get("Pl0000.setCamReset"))
 end)

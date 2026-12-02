@@ -100,6 +100,17 @@ void register_all(core::AnchorResolver& r) {
                        .via(Strategy::pattern("48 83 EC 28 83 25 ? ? ? ? 9F").rip(6).add(1))
                        .via(Strategy::pattern("74 ? 83 25 ? ? ? ? 9F 81 25").rip(4).add(1));
 
+    // --- Speed manager -------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): global object with 4 speed categories.
+    // Every frame (+0x14BFF0, skipped while paused) it does running = frame_time(+0xB0); for each category
+    // running *= requested; effective = running * extra. Category 0 therefore scales the whole game.
+    // Writing category 0 to 0.3 / 2.0 was validated live (effective values of categories 0 and 3 followed).
+    // Primary: the Overclock slow-motion code, "lea rcx,[M] / mov edx,1 / mulss xmm2,[rdi+5C]" (+0x8328AE).
+    // Fallback: main loop "movss xmm0,[M+B0] / mulss xmm0,[1/60] / call frame_update" (+0x9D524E).
+    speed_manager = &r.add("SpeedManager", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                         .via(Strategy::pattern("48 8D 0D ? ? ? ? BA 01 00 00 00 F3 0F 59 57 5C").rip(3))
+                         .via(Strategy::pattern("F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? E8 ? ? ? ? 8B 05").rip(4).add(-0xB0));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

@@ -86,6 +86,18 @@ inline constexpr uint32_t menu_open = 0x20; // pause menu open (incl. auto-pause
 inline constexpr uint32_t opening = 0x40;   // ~0.2 s pulse while the menu opens. Seen live; meaning not confirmed
 } // namespace PauseState
 
+// Speed manager (addresses::speed_manager). NierFramework reversing, build 0x6AC89519 (2026-12-02).
+// Per-frame update +0x14BFF0, setter +0x14C240(mgr, category, rate), getter +0x14C260(mgr, category).
+namespace SpeedManager {
+inline constexpr uint32_t categories = 4;
+inline constexpr uint32_t entry_stride = 0x10;
+inline constexpr uint32_t requested = 0x68;  // float, category 0 entry: speed asked for (what the setter writes)
+inline constexpr uint32_t latched = 0x70;    // float: copy of `requested` made by the per-frame update
+inline constexpr uint32_t extra = 0x6C;      // float: non-cascading multiplier of this category only
+inline constexpr uint32_t effective = 0x74;  // float: frame_time * prod(requested[0..i]) * extra[i] (what objects read)
+inline constexpr uint32_t frame_time = 0xB0; // float: elapsed time this frame in 60 Hz frames (clamped 1.0..2.0)
+} // namespace SpeedManager
+
 // Game flag words (addresses::game_flags = STA). NierFramework reversing, build 0x6AC89519 (2026-12-02),
 // from the MiscState.*_CK/_ON/_OFF script functions. Bit n = word n>>5, mask 0x80000000 >> (n & 31).
 namespace GameFlags {

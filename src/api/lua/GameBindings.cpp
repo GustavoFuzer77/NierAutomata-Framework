@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <format>
 
+#include "core/GameThread.hpp"
 #include "sdk/GameState.hpp"
 #include "sdk/ScriptCatalog.hpp"
 
@@ -62,6 +63,24 @@ void bind_game(sol::state& lua, sol::table nier) {
     game["is_paused"] = []() -> sol::optional<bool> {
         const auto v = sdk::game::is_paused();
         return v ? sol::optional<bool>{*v} : sol::nullopt;
+    };
+
+    // Global game speed (1.0 = normal). nil if unavailable.
+    game["get_speed"] = []() -> sol::optional<float> {
+        const auto v = sdk::game::speed();
+        return v ? sol::optional<float>{*v} : sol::nullopt;
+    };
+    // nier.game.set_speed(0.5) -- game thread only (nier.on_update); range [0.05, 4.0]. Stays until changed.
+    game["set_speed"] = [](float value) {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.game.set_speed must be called on the game thread (nier.on_update)"};
+        }
+        if (!(value >= sdk::game::MIN_SPEED && value <= sdk::game::MAX_SPEED)) {
+            throw sol::error{std::format("nier.game.set_speed: value must be between {} and {}", sdk::game::MIN_SPEED, sdk::game::MAX_SPEED)};
+        }
+        if (!sdk::game::set_speed(value)) {
+            throw sol::error{"nier.game.set_speed: speed manager unavailable (SpeedManager anchor)"};
+        }
     };
 
     // nier.game.flag("STP", 176) -> boolean (nil if unavailable / out of range)

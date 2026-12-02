@@ -29,6 +29,17 @@ std::optional<bool> is_loading();
 // true while the pause menu is open (also when the game auto-pauses on focus loss). nullopt if unavailable.
 std::optional<bool> is_paused();
 
+// Global game speed (speed category 0 of the speed manager; 1.0 = normal). Validated live, build 0x6AC89519.
+// nullopt if the SpeedManager anchor failed.
+inline constexpr float MIN_SPEED = 0.05f;
+inline constexpr float MAX_SPEED = 4.0f;
+std::optional<float> speed();
+// Effective speed of a category this frame (includes the frame-time factor, so ~1.0 at a stable 60 fps).
+std::optional<float> effective_speed(uint32_t category);
+// Game thread only; `value` must be within [MIN_SPEED, MAX_SPEED]. false otherwise / anchor unavailable.
+// The game keeps the value (it only writes category 0 through a rarely used setter); reset with 1.0.
+bool set_speed(float value);
+
 // Bits whose meaning was observed live (one recording each, build 0x6AC89519). Not exhaustive.
 namespace known {
 inline constexpr uint32_t STP_LOADING = 176; // STP: set during a fast-travel load (with is_loading)
