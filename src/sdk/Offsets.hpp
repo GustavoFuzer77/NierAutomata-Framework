@@ -39,6 +39,11 @@ inline constexpr uint32_t held_flags = controller + 0x738;      // uint32
 inline constexpr uint32_t buttons = controller + 0x770;         // uint32[8]
 inline constexpr uint32_t speed = controller + 0x794;           // float
 inline constexpr uint32_t controller_facing = controller + 0x79C; // float
+// NierFramework reversing (build 0x6AC89519, 2026-12-01): read by the getter +0x493AE0 (mov eax,[rcx+0x670])
+// on the player; live: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade,
+// 20 heavy attack. Other values unmapped: TODO(reversing).
+inline constexpr uint32_t action_state = 0x670;                 // uint32
+inline constexpr uint32_t action_substate = 0x674;              // uint32 (phase inside the state; getter +0x493AF0)
 inline constexpr uint32_t weapon_index = 0x107D8;               // uint32
 inline constexpr uint32_t pod_index = 0x10820;                  // uint32
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle
@@ -70,9 +75,8 @@ inline constexpr uint32_t collision_push = 0x550;  // float desired - actual dis
 // action state (Pl0000 vfunc +0x350 gate, action-state switch, CharacterController checks).
 namespace PlHudCtrl {
 inline constexpr uint32_t flags = 0x150;    // uint16 HUD flags (meaning of the low bits unknown: TODO(reversing))
-inline constexpr uint32_t flags_hi = 0x152; // uint16; bit 0 = combat stance (set while attacking / dodging,
-                                            // drops a few seconds after; also when attacking with no enemy).
-                                            // Validated live: 0 at rest, 1 in fights and when swinging at air.
-inline constexpr uint16_t combat_stance_bit = 0x1;
+inline constexpr uint32_t flags_hi = 0x152; // uint16; bit 0 = player is NOT in one of the 30 "neutral" action
+                                            // states of +0x964C40's jump table. Live: set even while walking /
+                                            // running, so it is NOT a combat flag (use Pl0000::action_state).
 } // namespace PlHudCtrl
 } // namespace nierfw::sdk::offsets

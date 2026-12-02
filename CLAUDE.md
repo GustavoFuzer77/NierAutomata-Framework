@@ -98,7 +98,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   render thread (`on_frame`, `on_draw_ui`, `on_input`) and game thread (`on_update`, `on_entity_spawn`,
   `on_entity_destroy`). Entity/input events are queued by the hooks and delivered later on those threads.
 - A callback that errors is disabled (logged once, shown in the Scripts tab); load errors don't stop other scripts.
-- `nier.log(...)`/`print`, `nier.get_player()` (snapshot table, incl. `combat_stance` from the PlHudCtrl anchor), `nier.get_player_entity()`, `nier.get_entities([class])`,
+- `nier.log(...)`/`print`, `nier.get_player()` (snapshot table, incl. `action_state`/`action_substate`: 0/1 idle, 2 moving, 3 running, 16/20 light/heavy attack, 18 evade), `nier.get_player_entity()`, `nier.get_entities([class])`,
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`.
 - `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are

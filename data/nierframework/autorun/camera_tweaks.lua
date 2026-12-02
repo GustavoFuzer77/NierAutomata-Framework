@@ -1,8 +1,10 @@
 -- camera_tweaks.lua: closer, over-the-shoulder camera with one preset per situation.
 --
 -- States (first match wins):
---   combat   the player is in combat stance: attacking / dodging (the game's own HUD flag, exposed as
---            nier.get_player().combat_stance), enemies or not. Kept for `combat_linger` seconds after.
+--   combat   the player's action state (nier.get_player().action_state) is in `combat_states`
+--            (default 16 = light attack, 20 = heavy attack), enemies or not. Kept for `combat_linger`
+--            seconds after. The current state is shown in the UI: add others in camera_tweaks.cfg
+--            (e.g. combat_states=16,20,18 to also count evades, which the game also uses to start running).
 --   running  player horizontal speed above `run_speed` m/s (measured from the player position).
 --   idle     anything else (standing / walking).
 -- Special cameras (ship, 2D, top-down) use other camera modes, where the framework pauses the offset.
@@ -15,7 +17,8 @@ local CONFIG_PATH = "nierframework/camera_tweaks.cfg"
 local settings = {
     enabled = true,
     run_speed = 5.0,       -- m/s
-    combat_linger = 2.0,   -- s the combat preset stays after the combat stance ends
+    combat_linger = 2.0,   -- s the combat preset stays after the last attack
+    combat_states = "16,20", -- action states that count as combat (comma-separated)
     blend_time = 0.4,      -- s to move ~63% of the way to a new preset
 }
 
@@ -63,6 +66,8 @@ local function load()
             elseif settings[key] ~= nil then
                 if type(settings[key]) == "boolean" then
                     settings[key] = value == "true"
+                elseif type(settings[key]) == "string" then
+                    settings[key] = value
                 else
                     settings[key] = tonumber(value) or settings[key]
                 end
@@ -79,8 +84,20 @@ load()
 -- ---------------------------------------------------------------------------------------------
 local last_pos, last_time = nil, nil
 local speed = 0.0            -- smoothed horizontal speed (m/s)
-local combat_stance = nil     -- nil = flag unavailable (anchor failed)
+local action_state = nil      -- nil = unavailable
+local last_other_state = nil  -- last state other than idle/moving/running (for finding new combat states)
 local last_combat_time = -math.huge
+local combat_set, combat_set_src = {}, nil
+
+local function combat_states()
+    if combat_set_src ~= settings.combat_states then
+        combat_set, combat_set_src = {}, settings.combat_states
+        for n in settings.combat_states:gmatch("%d+") do
+            combat_set[tonumber(n)] = true
+        end
+    end
+    return combat_set
+end
 local state = "idle"
 
 local function update_speed(now)
@@ -107,8 +124,11 @@ end
 
 local function update_combat(now)
     local player = nier.get_player()
-    combat_stance = player and player.combat_stance or nil
-    if combat_stance then
+    action_state = player and player.action_state or nil
+    if action_state and action_state > 3 then
+        last_other_state = action_state
+    end
+    if action_state and combat_states()[action_state] then
         last_combat_time = now
     end
 end
@@ -169,8 +189,8 @@ nier.on_draw_ui(function()
     changed, settings.enabled = imgui.checkbox("Enabled", settings.enabled)
 
     imgui.text(string.format("State: %s   |   camera: %s", state, nier.camera.status()))
-    local stance = combat_stance == nil and "unavailable" or tostring(combat_stance)
-    imgui.text(string.format("Speed: %.2f m/s   Combat stance: %s", speed, stance))
+    imgui.text(string.format("Speed: %.2f m/s   Action state: %s (last special: %s)   Combat states: %s", speed,
+        tostring(action_state or "unavailable"), tostring(last_other_state or "-"), settings.combat_states))
     imgui.text(string.format("Applied: distance %.2f  shoulder %.2f  height %.2f", current.distance, current.shoulder, current.height))
 
     imgui.separator()

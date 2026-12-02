@@ -3,7 +3,6 @@
 #include <imgui.h>
 #include <spdlog/spdlog.h>
 
-#include "core/Addresses.hpp"
 #include "core/Memory.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
@@ -97,13 +96,13 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         t["position"] = lua.create_table_with("x", pos->x, "y", pos->y, "z", pos->z);
         t["facing"] = *facing;
 
-        // Combat stance (HUD controller bit; nil if the PlHudCtrl anchor failed): true while attacking /
-        // dodging and a few seconds after, enemies or not.
-        if (addresses::pl_hud_ctrl != nullptr && addresses::pl_hud_ctrl->ok()) {
-            const auto hi = mem::safe_read<uint16_t>(*addresses::pl_hud_ctrl->get() + sdk::offsets::PlHudCtrl::flags_hi);
-            if (hi) {
-                t["combat_stance"] = (*hi & sdk::offsets::PlHudCtrl::combat_stance_bit) != 0;
-            }
+        // Action state of the player (what it is doing now: idle, moving, attacking...). See
+        // sdk::offsets::Pl0000::action_state for the values mapped so far.
+        if (const auto s = mem::safe_read<uint32_t>(player->behavior() + sdk::offsets::Pl0000::action_state)) {
+            t["action_state"] = *s;
+        }
+        if (const auto s = mem::safe_read<uint32_t>(player->behavior() + sdk::offsets::Pl0000::action_substate)) {
+            t["action_substate"] = *s;
         }
         return t;
     };

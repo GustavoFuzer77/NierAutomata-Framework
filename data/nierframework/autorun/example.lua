@@ -12,8 +12,9 @@
 --
 -- Functions:
 --   nier.log(...) / print(...)     -> nierframework/log.txt
---   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing, combat_stance } or nil
---                                  (combat_stance: true while attacking / dodging and a few s after; nil if unavailable)
+--   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing, action_state, action_substate } or nil
+--                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
+--                                   18 evade, 20 heavy attack; other values not mapped yet)
 --   nier.get_player_entity()       Entity or nil
 --   nier.get_entities([class])     array of Entity, optionally only RTTI subclasses of `class` ("EmBase", ...)
 --   nier.get_entity(handle)        Entity or nil
