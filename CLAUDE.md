@@ -18,7 +18,10 @@ hardcoded offsets.
 
 Other folders: `third_party/` (git submodules), `reference/AutomataMP` (read-only clone, gitignored, not built),
 `tools/nierfw-analyze` (offline anchor validator + reversing helper, always built; Triton extras optional),
-`data/nierframework/` (files deployed next to the game exe).
+`data/nierframework/` (files deployed next to the game exe: config.ini only, the framework ships no scripts),
+`examples/` (example Lua script + plugin, not shipped), `mods/` (gitignored: mods under development, each its own
+git repo laid out like the game folder, e.g. `mods/<mod>/nierframework/autorun/*.lua`; deployed by `nierfw-deploy`
+for testing, then published from their own repo).
 
 ## Hard rules
 
@@ -55,7 +58,7 @@ Plain CMake (no cmkr). Dependencies: `cmake/Dependencies.cmake`. bddisasm (via k
 
 Options:
 - `NIERFW_DEPLOY` (ON): post-build copy into `NIERFW_GAME_DIR` via `cmake/Deploy.cmake`
-  (always refreshes `dinput8.dll` + `autorun/`; `config.ini` only if missing, to keep user edits)
+  (always refreshes `dinput8.dll` + `autorun/` + the `nierframework/` files of every `mods/<mod>`; `config.ini` only if missing, to keep user edits)
 - `NIERFW_GAME_DIR` (default `C:/Program Files (x86)/Steam/steamapps/common/NieRAutomata`)
 - `NIERFW_WITH_TRITON` (OFF): Triton-backed extras for the resolver/analyzer (not implemented yet; needs z3/capstone/boost, e.g. via vcpkg)
 
@@ -104,13 +107,13 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 - `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / without player. The Camera
-  tab experiment overrides it. Example: `data/nierframework/autorun/camera_tweaks.lua`.
+  tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
 - `Entity` usertype holds only a handle and re-resolves on every call (destroyed -> nil). Game-thread-only
   methods (`get_hp`, `get_hp_max`, `call`, `set_position`) raise a Lua error elsewhere.
 - `imgui.*` (text, text_colored, button, checkbox, slider_float, input_text, collapsing_header, same_line, separator)
   errors out outside `nier.on_draw_ui`. Each script's UI is wrapped in `PushID(script name)`.
 - Libraries: base, package, coroutine, string, table, math, utf8, os, io (scripts are trusted like plugins).
-- Example (full API reference in its header): `data/nierframework/autorun/example.lua`.
+- Example (full API reference in its header): `examples/lua/example.lua` (not deployed; loaded by the smoke test).
 
 ## Game thread (src/core/GameThread, EventBus)
 

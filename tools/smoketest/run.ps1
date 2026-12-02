@@ -19,7 +19,6 @@ if (!(Test-Path $exe) -or !(Test-Path $dll)) { Write-Host "Build first ($Config)
 if (Test-Path $fw) { Remove-Item -Recurse -Force $fw }
 New-Item -ItemType Directory -Force (Join-Path $fw "autorun") | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $fw "plugins") | Out-Null
-Copy-Item (Join-Path $root "data\nierframework\autorun\*.lua") (Join-Path $fw "autorun")
 Copy-Item (Join-Path $PSScriptRoot "scripts\*.lua") (Join-Path $fw "autorun")
 Copy-Item (Join-Path $root "examples\lua\*.lua") (Join-Path $fw "autorun")
 foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll", "build\$Config\crash_plugin.dll")) {
@@ -64,7 +63,6 @@ $required = @(
     "SMOKETEST camera.status =\s+unavailable",
     "SMOKETEST time type =\s+number\s+nonneg =\s+true",
     "SMOKETEST data_dir absolute =\s+true\s+roundtrip =\s+ok",
-    "\[Lua:camera_tweaks\.lua\] camera_tweaks\.lua loaded",
     "SMOKETEST on_input WM_KEYDOWN A",
     "\[Lua:fly\.lua\] fly\.lua loaded",
     "\[Hook\] IDirectInput8::CreateDevice: inline hook at .* OK",

@@ -27,7 +27,7 @@
 -- UI (only inside nier.on_draw_ui): imgui.text / text_colored / button / checkbox / slider_float /
 --   input_text(label, text) -> changed, text / collapsing_header / same_line / separator
 --
--- Camera (any thread; see camera_tweaks.lua):
+-- Camera (any thread; see the Camera Tweaks mod):
 --   nier.camera.get()              snapshot { position, target, distance, desired_distance, pitch, yaw, mode } or nil
 --   nier.camera.set_offset(distance_scale, shoulder, height[, shift_target])
 --                                  applied after every camera update in gameplay (paused in menus,
