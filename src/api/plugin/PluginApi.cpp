@@ -267,6 +267,18 @@ bool api_get_player_info(NierFWPlayerInfo* out) {
     out->max_level = player->max_level().value_or(-1);
     out->exp = sdk::experience().value_or(-1);
     out->money = sdk::money().value_or(-1);
+    out->weapon_set = player->weapon_set().value_or(-1);
+    out->pod = player->pod().value_or(-1);
+    const auto programs = sdk::pod_programs();
+    for (int i = 0; i < 3; ++i) {
+        out->pod_programs[i] = programs ? programs->ids[i] : -1;
+    }
+    const auto w = sdk::equipped_weapons();
+    for (int set = 0; set < 2; ++set) {
+        for (int slot = 0; slot < 2; ++slot) {
+            out->weapons[set][slot] = w ? w->ids[set][slot] : -1;
+        }
+    }
     return true;
 }
 

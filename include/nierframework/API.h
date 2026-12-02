@@ -72,6 +72,10 @@ typedef struct NierFWPlayerInfo {
     int32_t max_level;
     int32_t exp;
     int32_t money;
+    int32_t weapon_set;     /* active weapon set: 0 = set 1, 1 = set 2 */
+    int32_t weapons[2][2];  /* item ids [set][0 = light attack, 1 = heavy attack], -1 = empty */
+    int32_t pod;            /* active Pod: 0 = A, 1 = B, 2 = C */
+    int32_t pod_programs[3]; /* raw program id of Pod A, B, C */
 } NierFWPlayerInfo;
 
 typedef struct NierFWPluginVersion {

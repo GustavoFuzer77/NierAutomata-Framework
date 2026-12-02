@@ -95,6 +95,16 @@ std::optional<int32_t> Player::max_level() const {
     return mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::max_level);
 }
 
+std::optional<int32_t> Player::weapon_set() const {
+    const auto v = mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::weapon_set);
+    return v && (*v == 0 || *v == 1) ? v : std::nullopt;
+}
+
+std::optional<int32_t> Player::pod() const {
+    const auto v = mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::pod_index);
+    return v && *v >= 0 && *v <= 2 ? v : std::nullopt;
+}
+
 std::optional<uint32_t> Player::model_id() const {
     return mem::safe_read<uint32_t>(m_behavior + offsets::cObj::model_index);
 }
@@ -153,6 +163,16 @@ std::optional<int32_t> money() {
 std::optional<int32_t> experience() {
     const auto a = global(addresses::player_exp);
     return a ? mem::safe_read<int32_t>(*a) : std::nullopt;
+}
+
+std::optional<EquippedWeapons> equipped_weapons() {
+    const auto a = global(addresses::player_weapons);
+    return a ? mem::safe_read<EquippedWeapons>(*a) : std::nullopt;
+}
+
+std::optional<PodPrograms> pod_programs() {
+    const auto a = global(addresses::player_pod_programs);
+    return a ? mem::safe_read<PodPrograms>(*a) : std::nullopt;
 }
 
 bool set_money(int32_t value) {

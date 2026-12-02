@@ -19,6 +19,8 @@ inline core::Anchor* pause_state{};           // uint32 state bits, 0x20 = pause
 inline core::Anchor* speed_manager{};         // game speed manager: 4 cascading speed categories (offsets::SpeedManager)
 inline core::Anchor* player_money{};          // int32 money (G)
 inline core::Anchor* player_exp{};            // int32 experience points of the player
+inline core::Anchor* player_weapons{};        // int32[2][2] equipped weapon item ids [set][light, heavy], -1 = empty
+inline core::Anchor* player_pod_programs{};   // int32[3] program id of Pod A, B, C
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)

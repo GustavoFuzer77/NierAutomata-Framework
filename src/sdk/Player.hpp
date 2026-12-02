@@ -37,6 +37,8 @@ public:
     std::optional<int32_t> level() const;
     std::optional<int32_t> max_level() const;
     std::optional<uint32_t> model_id() const;
+    std::optional<int32_t> weapon_set() const; // active weapon set: 0 = set 1, 1 = set 2
+    std::optional<int32_t> pod() const;        // active Pod: 0 = A, 1 = B, 2 = C
     Character character() const;
 
     // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max.
@@ -59,4 +61,17 @@ std::optional<int32_t> money();
 std::optional<int32_t> experience();
 // Game thread only. Negative values are clamped to 0.
 bool set_money(int32_t value);
+
+// Equipped weapons (PlayerWeapons anchor): item ids of [set][0 = light attack, 1 = heavy attack], -1 = empty slot.
+struct EquippedWeapons {
+    int32_t ids[2][2];
+};
+std::optional<EquippedWeapons> equipped_weapons();
+
+// Program id equipped on each Pod (PlayerPodPrograms anchor): [0] = Pod A, [1] = Pod B, [2] = Pod C.
+// Raw ids; seen live: 24 = Scanner, 1 = Laser. TODO(reversing): names of the other ids.
+struct PodPrograms {
+    int32_t ids[3];
+};
+std::optional<PodPrograms> pod_programs();
 } // namespace nierfw::sdk

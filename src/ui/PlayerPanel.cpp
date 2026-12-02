@@ -1,4 +1,6 @@
+#include <format>
 #include <numbers>
+#include <string>
 
 #include <imgui.h>
 
@@ -77,6 +79,44 @@ void draw_player_panel() {
     row("Money");
     if (const auto money = sdk::money()) {
         ImGui::Text("%d G", *money);
+    } else {
+        ImGui::TextDisabled("-");
+    }
+
+    row("Weapons");
+    const auto set = player->weapon_set();
+    if (const auto w = sdk::equipped_weapons()) {
+        for (int s = 0; s < 2; ++s) {
+            if (s == 1) {
+                row("");
+            }
+            const bool active = set && *set == s;
+            const auto id = [](int32_t v) { return v >= 0 ? std::to_string(v) : std::string{"empty"}; };
+            const auto text = std::format("Set {}: light {}, heavy {}{}", s + 1, id(w->ids[s][0]), id(w->ids[s][1]), active ? "  (active)" : "");
+            if (active) {
+                ImGui::TextUnformatted(text.c_str());
+            } else {
+                ImGui::TextDisabled("%s", text.c_str());
+            }
+        }
+    } else {
+        ImGui::TextDisabled("-");
+    }
+
+    row("Pods");
+    if (const auto p = sdk::pod_programs()) {
+        const auto active = player->pod();
+        for (int i = 0; i < 3; ++i) {
+            if (i > 0) {
+                ImGui::SameLine();
+            }
+            const auto text = std::format("{}: program {}", "ABC"[i], p->ids[i]);
+            if (active && *active == i) {
+                ImGui::Text("[%s]", text.c_str());
+            } else {
+                ImGui::TextDisabled("%s", text.c_str());
+            }
+        }
     } else {
         ImGui::TextDisabled("-");
     }

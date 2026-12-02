@@ -13,7 +13,9 @@
 -- Functions:
 --   nier.log(...) / print(...)     -> nierframework/log.txt
 --   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing, action_state, action_substate,
---                                    character ("2B"/"9S"/"A2"/"unknown"), model_id, hp, hp_max, level, max_level, exp, money } or nil
+--                                    character ("2B"/"9S"/"A2"/"unknown"), model_id, hp, hp_max, level, max_level, exp, money,
+--                                    weapon_set (1/2), weapons = { [1] = { light = id, heavy = id }, [2] = {...} } (item ids),
+--                                    pod ("A"/"B"/"C"), pod_programs = { A = id, B = id, C = id } (raw program ids) } or nil
 --   nier.player.set_hp(hp)         game thread only; clamped to 0..hp_max. false if there is no player
 --   nier.player.set_money(g)       game thread only; negative -> 0
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,

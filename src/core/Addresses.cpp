@@ -128,6 +128,28 @@ void register_all(core::AnchorResolver& r) {
                       .via(Strategy::pattern("8B 05 ? ? ? ? 89 ? D0 00 00 00 8B 05 ? ? ? ? 89 ? D4 00 00 00").rip(2))
                       .via(Strategy::pattern("A9 FF FC FF FF 75 08 8B 97 ? ? ? ? EB 06 8B 15").rip(17));
 
+    // --- Equipped weapons ---------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): int32 weapons[2 sets][light, heavy], item ids
+    // (-1 = empty). Live: changing weapons in the menu changed exactly these 4 values; the player's
+    // weapon code (+0x4AB62B) picks set 1/2 with `cmp [pl+0x107DC], 1` (offsets::Pl0000::weapon_set).
+    // Primary: the reset function (+0x9C3B30) writing the default set "mov dword [W], 0x42E / mov dword [W+4], 0x4EC"
+    // (C7 05 disp32 imm32: RIP base is after the imm32, hence rip(2) + 4).
+    // Fallbacks: that weapon code ("cmp [rbx+X],1 / lea rax,[W] / jnz / lea rax,[W+8]") and a third user (+0x8E2CA9).
+    player_weapons = &r.add("PlayerWeapons", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                          .via(Strategy::pattern("C7 05 ? ? ? ? 2E 04 00 00 C7 05 ? ? ? ? EC 04 00 00").rip(2).add(4))
+                          .via(Strategy::pattern("83 BB ? ? ? ? 01 48 8D 05 ? ? ? ? 75 07 48 8D 05").rip(10))
+                          .via(Strategy::pattern("4C 8D 3D ? ? ? ? 48 8B FB 48 8B F3 83 FB 01").rip(3));
+
+    // --- Pod programs -------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): int32 programs[3] = program of Pod A, B, C.
+    // Live: changing Pod C's program (Scanner -> Laser) changed only +8 (24 -> 1). The code that gives Pod B
+    // ("own_podB" / "GET_POD_B") stores its program at +4, the one for Pod C ("own_podC") at +8.
+    // Strategies: the three stores of the result of the program lookup, "call / mov [P+i*4], eax".
+    player_pod_programs = &r.add("PlayerPodPrograms", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                               .via(Strategy::pattern("E8 ? ? ? ? 89 05 ? ? ? ? C7 45 D8 02 00 00 00 C7 45 D0 01 00 00 00").rip(7))
+                               .via(Strategy::pattern("48 8D 0D ? ? ? ? E8 ? ? ? ? 89 05 ? ? ? ? E9 DB 00 00 00").rip(14).add(-4))
+                               .via(Strategy::pattern("48 8D 0D ? ? ? ? E8 ? ? ? ? 89 05 ? ? ? ? EB 66 E8").rip(14).add(-8));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

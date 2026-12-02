@@ -148,6 +148,38 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         if (const auto v = sdk::money()) {
             t["money"] = *v;
         }
+
+        // Weapons: weapon_set = 1 or 2 (active set), weapons[set] = { light = id, heavy = id } (nil = empty slot).
+        if (const auto v = player->weapon_set()) {
+            t["weapon_set"] = *v + 1;
+        }
+        if (const auto w = sdk::equipped_weapons()) {
+            auto sets = lua.create_table();
+            for (int set = 0; set < 2; ++set) {
+                auto slot = lua.create_table();
+                if (w->ids[set][0] >= 0) {
+                    slot["light"] = w->ids[set][0];
+                }
+                if (w->ids[set][1] >= 0) {
+                    slot["heavy"] = w->ids[set][1];
+                }
+                sets[set + 1] = slot;
+            }
+            t["weapons"] = sets;
+        }
+
+        // Pods: pod = "A"/"B"/"C" (active Pod), pod_programs = { A = id, B = id, C = id } (raw program ids).
+        constexpr const char* POD_NAMES[] = {"A", "B", "C"};
+        if (const auto v = player->pod()) {
+            t["pod"] = POD_NAMES[*v];
+        }
+        if (const auto p = sdk::pod_programs()) {
+            auto programs = lua.create_table();
+            for (int i = 0; i < 3; ++i) {
+                programs[POD_NAMES[i]] = p->ids[i];
+            }
+            t["pod_programs"] = programs;
+        }
         return t;
     };
 

@@ -54,8 +54,15 @@ inline constexpr uint32_t level = 0x14BC;                       // int32
 inline constexpr uint32_t max_level = 0x2B6C;                   // int32
 // Added to BehaviorAppBase::health_max by Pl0000 getHpMax (+0x433A00). Live: 0. TODO(reversing): what raises it (chips?)
 inline constexpr uint32_t health_max_bonus = 0x16948;           // int32
-inline constexpr uint32_t weapon_index = 0x107D8;               // uint32
+inline constexpr uint32_t weapon_index = 0x107D8;               // uint32. Live: follows weapon_set (0/1)
+// NierFramework reversing (build 0x6AC89519, 2026-12-02): active weapon set, 0 = set 1, 1 = set 2. Read by the
+// weapon code (+0x4AB62B `cmp [rbx+0x107DC], 1`) to index the PlayerWeapons anchor. Live: 0 -> 1 on set switch.
+inline constexpr uint32_t weapon_set = 0x107DC;                 // int32
+// Active Pod: 0 = Pod A, 1 = Pod B, 2 = Pod C. Validated live on 0x6AC89519 (2026-12-02): A = 0 and C = 2 seen
+// while switching; B = 1 by the order of the PlayerPodPrograms array (not seen live yet).
 inline constexpr uint32_t pod_index = 0x10820;                  // uint32
+// NierFramework reversing (2026-12-02): +1 on every Pod switch (live: 4 -> 5 after one switch).
+inline constexpr uint32_t pod_switch_count = 0x16CBC;           // int32
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle
 inline constexpr uint32_t run_speed_type = 0x16488;             // uint32 (ERunSpeedType)
 inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool
