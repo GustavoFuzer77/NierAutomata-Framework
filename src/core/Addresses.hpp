@@ -17,6 +17,8 @@ inline core::Anchor* game_flags{};            // uint32[] STA flag words; STP/GA
 inline core::Anchor* loading_flag{};          // int32: 0 while a level is loading, 1 otherwise
 inline core::Anchor* pause_state{};           // uint32 state bits, 0x20 = pause menu open (offsets::PauseState)
 inline core::Anchor* speed_manager{};         // game speed manager: 4 cascading speed categories (offsets::SpeedManager)
+inline core::Anchor* player_money{};          // int32 money (G)
+inline core::Anchor* player_exp{};            // int32 experience points of the player
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)

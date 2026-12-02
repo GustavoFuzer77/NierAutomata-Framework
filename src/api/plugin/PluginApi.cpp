@@ -237,6 +237,51 @@ void api_get_imgui_allocators(void** alloc_func, void** free_func, void** user_d
     }
 }
 
+bool api_get_player_info(NierFWPlayerInfo* out) {
+    if (out == nullptr || out->size < sizeof(NierFWPlayerInfo)) {
+        return false;
+    }
+    const auto player = sdk::Player::get();
+    if (!player) {
+        return false;
+    }
+    const auto pos = player->position();
+    const auto facing = player->facing();
+    if (!pos || !facing) {
+        return false;
+    }
+
+    out->handle = player->entity().handle().value_or(0);
+    switch (player->character()) {
+    case sdk::Character::TwoB: out->character = NIERFW_CHARACTER_2B; break;
+    case sdk::Character::NineS: out->character = NIERFW_CHARACTER_9S; break;
+    case sdk::Character::A2: out->character = NIERFW_CHARACTER_A2; break;
+    default: out->character = NIERFW_CHARACTER_UNKNOWN; break;
+    }
+    out->model_id = player->model_id().value_or(0);
+    out->position = NierFWVec3{pos->x, pos->y, pos->z};
+    out->facing = *facing;
+    out->hp = player->hp().value_or(-1);
+    out->hp_max = player->hp_max().value_or(-1);
+    out->level = player->level().value_or(-1);
+    out->max_level = player->max_level().value_or(-1);
+    out->exp = sdk::experience().value_or(-1);
+    out->money = sdk::money().value_or(-1);
+    return true;
+}
+
+bool api_player_set_hp(int32_t hp) {
+    if (!core::game_thread::is_game_thread()) {
+        return false;
+    }
+    const auto player = sdk::Player::get();
+    return player && player->set_hp(hp);
+}
+
+bool api_player_set_money(int32_t money) {
+    return core::game_thread::is_game_thread() && sdk::set_money(money);
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -260,6 +305,9 @@ const NierFWFunctions g_functions{
     .get_anchor = &api_get_anchor,
     .get_imgui_context = &api_get_imgui_context,
     .get_imgui_allocators = &api_get_imgui_allocators,
+    .get_player_info = &api_get_player_info,
+    .player_set_hp = &api_player_set_hp,
+    .player_set_money = &api_player_set_money,
 };
 } // namespace
 

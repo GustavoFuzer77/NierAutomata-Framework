@@ -3,6 +3,7 @@
 #include <imgui.h>
 #include <spdlog/spdlog.h>
 
+#include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "core/Paths.hpp"
 #include "sdk/Offsets.hpp"
@@ -123,8 +124,51 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         if (const auto s = mem::safe_read<uint32_t>(player->behavior() + sdk::offsets::Pl0000::action_substate)) {
             t["action_substate"] = *s;
         }
+
+        // Stats. A field that can't be read is left nil.
+        t["character"] = sdk::to_string(player->character());
+        if (const auto v = player->model_id()) {
+            t["model_id"] = *v;
+        }
+        if (const auto v = player->hp()) {
+            t["hp"] = *v;
+        }
+        if (const auto v = player->hp_max()) {
+            t["hp_max"] = *v;
+        }
+        if (const auto v = player->level()) {
+            t["level"] = *v;
+        }
+        if (const auto v = player->max_level()) {
+            t["max_level"] = *v;
+        }
+        if (const auto v = sdk::experience()) {
+            t["exp"] = *v;
+        }
+        if (const auto v = sdk::money()) {
+            t["money"] = *v;
+        }
         return t;
     };
+
+    // Writes on the controlled character / global stats. Game thread only (nier.on_update).
+    auto player_tbl = lua.create_table();
+    // Sets the player's HP (clamped to 0..hp_max). Returns false if there is no player.
+    player_tbl["set_hp"] = [](int32_t hp) -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_hp must be called on the game thread (inside nier.on_update)"};
+        }
+        const auto player = sdk::Player::get();
+        return player && player->set_hp(hp);
+    };
+    // Sets the money (G); negative values become 0. Returns false if the money anchor failed.
+    player_tbl["set_money"] = [](int32_t value) -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_money must be called on the game thread (inside nier.on_update)"};
+        }
+        return sdk::set_money(value);
+    };
+    nier["player"] = player_tbl;
 
     // Route the stock print to the framework log.
     lua["print"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };

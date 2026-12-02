@@ -12,7 +12,10 @@
 --
 -- Functions:
 --   nier.log(...) / print(...)     -> nierframework/log.txt
---   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing, action_state, action_substate } or nil
+--   nier.get_player()              snapshot { name, handle, position = {x, y, z}, facing, action_state, action_substate,
+--                                    character ("2B"/"9S"/"A2"/"unknown"), model_id, hp, hp_max, level, max_level, exp, money } or nil
+--   nier.player.set_hp(hp)         game thread only; clamped to 0..hp_max. false if there is no player
+--   nier.player.set_money(g)       game thread only; negative -> 0
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
 --                                   18 evade, 20 heavy attack; other values not mapped yet)
 --   nier.get_player_entity()       Entity or nil

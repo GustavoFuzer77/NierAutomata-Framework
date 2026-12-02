@@ -18,6 +18,11 @@ template <typename T> std::optional<T> safe_read(uintptr_t address) noexcept {
     return value;
 }
 
+// Writes a T to a game address; false if the address is null or not writable.
+template <typename T> bool safe_write(uintptr_t address, const T& value) noexcept {
+    return address != 0 && safe_copy(reinterpret_cast<void*>(address), &value, sizeof(T));
+}
+
 // PE section info for an address inside a loaded module.
 struct SectionInfo {
     std::string name;

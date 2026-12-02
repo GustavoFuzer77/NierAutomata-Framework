@@ -112,6 +112,22 @@ void register_all(core::AnchorResolver& r) {
                          .via(Strategy::pattern("48 8D 0D ? ? ? ? BA 01 00 00 00 F3 0F 59 57 5C").rip(3))
                          .via(Strategy::pattern("F3 0F 10 05 ? ? ? ? F3 0F 59 05 ? ? ? ? E8 ? ? ? ? 8B 05").rip(4).add(-0xB0));
 
+    // --- Player money / experience ------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02). Both are int32 globals.
+    // Money: matched live (237260 G shown in game); registered by name in the save-variable table
+    // (+0xB4E70: "lea r8,[money] / lea rdx,"money" / lea rcx,[table] / call register").
+    // Experience: Pl0000::setLevel (vtable slot 0x340, +0x436640) stores the level's experience in it;
+    // read by the level-up code ("core_level_up").
+    // Shared fallback: two functions (+0x3829C9, +0x3AE458) copy both into an object, experience then money:
+    // "mov eax,[exp] / mov [reg+D0],eax / mov eax,[money] / mov [reg+D4],eax".
+    player_money = &r.add("PlayerMoney", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::string_ref("money", true).expect(-10, "4C 8D 05").rip(-7))
+                        .via(Strategy::pattern("8B 05 ? ? ? ? 89 ? D0 00 00 00 8B 05 ? ? ? ? 89 ? D4 00 00 00").rip(14));
+    player_exp = &r.add("PlayerExp", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                      .via(Strategy::pattern("44 89 05 ? ? ? ? 8B 40 04 89 83 5C 08 00 00").rip(3))
+                      .via(Strategy::pattern("8B 05 ? ? ? ? 89 ? D0 00 00 00 8B 05 ? ? ? ? 89 ? D4 00 00 00").rip(2))
+                      .via(Strategy::pattern("A9 FF FC FF FF 75 08 8B 97 ? ? ? ? EB 06 8B 15").rip(17));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

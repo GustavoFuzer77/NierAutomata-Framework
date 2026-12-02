@@ -58,6 +58,7 @@ $required = @(
     "SMOKETEST get_entity\(bogus\) =\s+nil",
     "SMOKETEST get_player_entity =\s+nil",
     "SMOKETEST enemies =\s+0",
+    "SMOKETEST player setters on game thread =\s+false\s+false",
     "\[Lua\] Loaded zz_test_camera\.lua",
     "SMOKETEST camera.get =\s+nil",
     "SMOKETEST camera.status =\s+unavailable",
@@ -71,6 +72,7 @@ $required = @(
     "SMOKETEST game.set_flag off-thread ok =\s+false",
     "SMOKETEST game.get_speed =\s+nil\s+set_speed off-thread ok =\s+false",
     "SMOKETEST game.character_speed aliases =\s+true\s+true",
+    "SMOKETEST player setters off-thread ok =\s+false\s+false",
     "SMOKETEST script.list count =\s+0\s+get =\s+nil",
     "SMOKETEST on_input WM_KEYDOWN A",
     "\[Lua:fly\.lua\] fly\.lua loaded",
@@ -82,7 +84,7 @@ $required = @(
 )
 $required += @(
     "\[Plugin\] Loaded example_plugin\.dll",
-    "\[example_plugin\] initialized \(API 1\.0",
+    "\[example_plugin\] initialized \(API 1\.1",
     "\[example_plugin\] on_update ticks=5 game_thread=1",
     "\[example_plugin\] drew UI",
     "\[Plugin\] Loaded crash_plugin\.dll",

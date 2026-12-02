@@ -11,6 +11,10 @@
 #include "Objects.hpp"
 
 namespace nierfw::sdk {
+// Playable character, from cObj::model_index (sdk/Offsets.hpp).
+enum class Character { Unknown, TwoB, NineS, A2 };
+const char* to_string(Character c); // "2B", "9S", "A2", "unknown"
+
 // The entity the player currently controls (2B / 9S / A2), whose behavior is a Pl0000.
 class Player {
 public:
@@ -27,6 +31,17 @@ public:
     std::optional<float> facing() const;
     Pl0000 pl() const { return Pl0000{m_behavior}; }
 
+    // Raw field reads (any thread; SEH-checked). Same values the game's getHp/getHpMax return.
+    std::optional<int32_t> hp() const;
+    std::optional<int32_t> hp_max() const;
+    std::optional<int32_t> level() const;
+    std::optional<int32_t> max_level() const;
+    std::optional<uint32_t> model_id() const;
+    Character character() const;
+
+    // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max.
+    bool set_hp(int32_t hp) const;
+
 private:
     Player(Entity entity, uintptr_t behavior)
         : m_entity{entity}
@@ -38,4 +53,10 @@ private:
 
 // Why Player::get() returned nullopt (for UI/diagnostics).
 const char* player_unavailable_reason();
+
+// Global player stats (PlayerMoney / PlayerExp anchors), shared by every character. nullopt if the anchor failed.
+std::optional<int32_t> money();
+std::optional<int32_t> experience();
+// Game thread only. Negative values are clamped to 0.
+bool set_money(int32_t value);
 } // namespace nierfw::sdk

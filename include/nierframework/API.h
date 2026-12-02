@@ -37,7 +37,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 0
+#define NIERFW_API_VERSION_MINOR 1
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -49,6 +49,30 @@ typedef enum NierFWLogLevel {
 typedef struct NierFWVec3 {
     float x, y, z;
 } NierFWVec3;
+
+/* Playable character (API 1.1). */
+typedef enum NierFWCharacter {
+    NIERFW_CHARACTER_UNKNOWN = 0,
+    NIERFW_CHARACTER_2B = 1,
+    NIERFW_CHARACTER_9S = 2,
+    NIERFW_CHARACTER_A2 = 3,
+} NierFWCharacter;
+
+/* Snapshot of the controlled character (API 1.1). Fields that could not be read are -1. */
+typedef struct NierFWPlayerInfo {
+    uint32_t size;      /* set by the caller to sizeof(NierFWPlayerInfo) */
+    uint32_t handle;    /* entity handle of the controlled character */
+    NierFWCharacter character;
+    uint32_t model_id;  /* raw model id (e.g. 0x10100 = A2) */
+    NierFWVec3 position;
+    float facing;       /* yaw, radians */
+    int32_t hp;
+    int32_t hp_max;
+    int32_t level;
+    int32_t max_level;
+    int32_t exp;
+    int32_t money;
+} NierFWPlayerInfo;
 
 typedef struct NierFWPluginVersion {
     uint32_t major;
@@ -95,6 +119,11 @@ typedef struct NierFWFunctions {
     /* --- ImGui sharing --- */
     void* (*get_imgui_context)(void);
     void (*get_imgui_allocators)(void** alloc_func, void** free_func, void** user_data);
+
+    /* --- Player (API 1.1; check size before using) --- */
+    bool (*get_player_info)(NierFWPlayerInfo* out); /* any thread; false if no controlled character */
+    bool (*player_set_hp)(int32_t hp);              /* game thread only; clamped to 0..hp_max */
+    bool (*player_set_money)(int32_t money);        /* game thread only; negative -> 0 */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

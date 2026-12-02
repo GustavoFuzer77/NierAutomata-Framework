@@ -22,14 +22,18 @@ inline constexpr uint32_t tick_count = 0x9C; // float
 namespace cObj {
 // FROM AutomataMP (não validado na build atual): regenny/Obj.hpp
 inline constexpr uint32_t obj_flags = 0x598;   // uint32
-inline constexpr uint32_t model_index = 0x5B8; // uint32 (EModel)
+inline constexpr uint32_t model_index = 0x5B8; // uint32 (EModel). Live: A2 = 0x10100 (also with an alternative outfit);
+                                               // Pl0000.changePlayer (+0x476320) tests 0x10200 / 0x10203 on it
 inline constexpr uint32_t entity = 0x610;      // Entity* back-pointer (self-checked at runtime)
 } // namespace cObj
 
 namespace BehaviorAppBase {
 // FROM AutomataMP (não validado na build atual): regenny/BehaviorAppBase.hpp
-inline constexpr uint32_t health = 0x858;        // uint32
+inline constexpr uint32_t health = 0x858;        // uint32. Validated on 0x6AC89519: Pl0000 getHp (vtable +0xF8 -> +0x4169F0) returns it
 inline constexpr uint32_t anim_spd_rate = 0xC40; // float
+// NierFramework reversing (build 0x6AC89519, 2026-12-02): Pl0000 setLevel (+0x436640) writes the level's max HP
+// here and Pl0000 getHpMax (vtable +0xF0 -> +0x433A00) returns health_max + Pl0000::health_max_bonus.
+inline constexpr uint32_t health_max = 0x85C;    // int32
 } // namespace BehaviorAppBase
 
 namespace Pl0000 {
@@ -44,6 +48,12 @@ inline constexpr uint32_t controller_facing = controller + 0x79C; // float
 // 20 heavy attack. Other values unmapped: TODO(reversing).
 inline constexpr uint32_t action_state = 0x670;                 // uint32
 inline constexpr uint32_t action_substate = 0x674;              // uint32 (phase inside the state; getter +0x493AF0)
+// NierFramework reversing (build 0x6AC89519, 2026-12-02), from Pl0000 setLevel (+0x436640, vtable slot 0x340):
+// `if (level > [this+max_level]) fail; ...; [this+level] = level`. Live with A2 at level 99: 99 / 99.
+inline constexpr uint32_t level = 0x14BC;                       // int32
+inline constexpr uint32_t max_level = 0x2B6C;                   // int32
+// Added to BehaviorAppBase::health_max by Pl0000 getHpMax (+0x433A00). Live: 0. TODO(reversing): what raises it (chips?)
+inline constexpr uint32_t health_max_bonus = 0x16948;           // int32
 inline constexpr uint32_t weapon_index = 0x107D8;               // uint32
 inline constexpr uint32_t pod_index = 0x10820;                  // uint32
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle

@@ -12,6 +12,8 @@ nier.on_update(function()
         nier.log("SMOKETEST get_entity(bogus) =", nier.get_entity(0x12345678))
         nier.log("SMOKETEST get_player_entity =", nier.get_player_entity())
         nier.log("SMOKETEST enemies =", #nier.get_entities("EmBase"))
+        -- No game: no player and no money anchor -> false, no crash.
+        nier.log("SMOKETEST player setters on game thread =", nier.player.set_hp(100), nier.player.set_money(100))
     end
 end)
 
