@@ -117,6 +117,15 @@ bool set_flag(FlagGroup g, uint32_t bit, bool on) {
     return true;
 }
 
+std::optional<bool> is_paused() {
+    if (addresses::pause_state == nullptr) {
+        return std::nullopt;
+    }
+    const auto a = addresses::pause_state->get();
+    const auto v = a ? mem::safe_read<uint32_t>(*a) : std::nullopt;
+    return v ? std::optional{(*v & offsets::PauseState::menu_open) != 0} : std::nullopt;
+}
+
 std::optional<bool> is_loading() {
     if (addresses::loading_flag == nullptr) {
         return std::nullopt;

@@ -6,7 +6,7 @@ nier.on_frame(function()
         return
     end
     done = true
-    nier.log("SMOKETEST game.is_loading =", nier.game.is_loading())
+    nier.log("SMOKETEST game.is_loading =", nier.game.is_loading(), "is_paused =", nier.game.is_paused())
     nier.log("SMOKETEST game.flag =", nier.game.flag("STP", nier.game.known.STP_LOADING))
     nier.log("SMOKETEST game.flags count =", #nier.game.flags("GAME"))
     local ok, err = pcall(nier.game.flag, "NOPE", 1)

@@ -106,9 +106,10 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder).
 - `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
-  restored before the next update (it feeds +F0 back). Paused outside mode 0 / without player. The Camera
+  restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
-- `nier.game.is_loading/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading) and the
+- `nier.game.is_loading/is_paused/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading),
+  PauseState anchor (bit 0x20 = pause menu open, incl. auto-pause on focus loss) and the
   game's flag words STA/STP/GAME/DISP (GameFlags anchor; bit n = word n>>5, mask 0x80000000>>(n&31), exactly what
   the `MiscState.<GROUP>_CK/_ON/_OFF` script functions do). Observed: STP 176 = loading, GAME 24 = talking.
 - Script functions (src/sdk/ScriptCatalog, ScriptSignature): every node of the game's script-function list is a

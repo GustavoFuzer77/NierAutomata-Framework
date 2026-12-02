@@ -89,6 +89,17 @@ void register_all(core::AnchorResolver& r) {
                         .via(Strategy::pattern("48 83 EC 78 83 3D ? ? ? ? 00 0F 84").rip(6).add(1))
                         .via(Strategy::pattern("CC C7 05 ? ? ? ? 00 00 00 00 E9 ? ? ? ? CC").rip(3).add(4));
 
+    // --- Pause state ---------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): uint32 bitfield; bit 0x20 = pause menu open
+    // (also when the game auto-pauses on focus loss), 0x40 = pulses for ~0.2 s while the menu opens.
+    // Found by memory snapshots paused vs gameplay, validated live (open/close x2, alt-tab).
+    // Primary: reader "mov eax,[G] / mov ecx,eax / shr ecx,6 / and ecx,1 / jnz" (+0x7F7DA0).
+    // Fallbacks: the two places that close the menu, "and dword [G], 0xFFFFFF9F" (clears 0x20|0x40).
+    pause_state = &r.add("PauseState", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                       .via(Strategy::pattern("8B 05 ? ? ? ? 8B C8 C1 E9 06 83 E1 01 75").rip(2))
+                       .via(Strategy::pattern("48 83 EC 28 83 25 ? ? ? ? 9F").rip(6).add(1))
+                       .via(Strategy::pattern("74 ? 83 25 ? ? ? ? 9F 81 25").rip(4).add(1));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

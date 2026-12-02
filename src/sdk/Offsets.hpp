@@ -80,6 +80,12 @@ inline constexpr uint32_t flags_hi = 0x152; // uint16; bit 0 = player is NOT in 
                                             // running, so it is NOT a combat flag (use Pl0000::action_state).
 } // namespace PlHudCtrl
 
+// Pause state bits (addresses::pause_state). NierFramework reversing, build 0x6AC89519 (2026-12-02).
+namespace PauseState {
+inline constexpr uint32_t menu_open = 0x20; // pause menu open (incl. auto-pause on focus loss). Validated live
+inline constexpr uint32_t opening = 0x40;   // ~0.2 s pulse while the menu opens. Seen live; meaning not confirmed
+} // namespace PauseState
+
 // Game flag words (addresses::game_flags = STA). NierFramework reversing, build 0x6AC89519 (2026-12-02),
 // from the MiscState.*_CK/_ON/_OFF script functions. Bit n = word n>>5, mask 0x80000000 >> (n & 31).
 namespace GameFlags {

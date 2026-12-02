@@ -15,6 +15,7 @@ inline core::Anchor* script_functions{};      // ScriptFunction** (head of the s
 inline core::Anchor* pl_hud_ctrl{};           // player HUD controller (global object), see offsets::PlHudCtrl
 inline core::Anchor* game_flags{};            // uint32[] STA flag words; STP/GAME/DISP follow (offsets::GameFlags)
 inline core::Anchor* loading_flag{};          // int32: 0 while a level is loading, 1 otherwise
+inline core::Anchor* pause_state{};           // uint32 state bits, 0x20 = pause menu open (offsets::PauseState)
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)

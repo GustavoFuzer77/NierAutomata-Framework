@@ -26,6 +26,9 @@ bool set_flag(FlagGroup g, uint32_t bit, bool on);
 // true while a level/area is loading (fast travel, load game...). nullopt if the anchor failed.
 std::optional<bool> is_loading();
 
+// true while the pause menu is open (also when the game auto-pauses on focus loss). nullopt if unavailable.
+std::optional<bool> is_paused();
+
 // Bits whose meaning was observed live (one recording each, build 0x6AC89519). Not exhaustive.
 namespace known {
 inline constexpr uint32_t STP_LOADING = 176; // STP: set during a fast-travel load (with is_loading)

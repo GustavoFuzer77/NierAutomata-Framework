@@ -64,7 +64,7 @@ $required = @(
     "SMOKETEST time type =\s+number\s+nonneg =\s+true",
     "SMOKETEST data_dir absolute =\s+true\s+roundtrip =\s+ok",
     "\[Lua\] Loaded zz_test_game\.lua",
-    "SMOKETEST game.is_loading =\s+nil",
+    "SMOKETEST game.is_loading =\s+nil\s+is_paused =\s+nil",
     "SMOKETEST game.flag =\s+nil",
     "SMOKETEST game.flags count =\s+0",
     "SMOKETEST game.flag bad group ok =\s+false\s+msg =\s+true",

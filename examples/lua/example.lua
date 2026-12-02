@@ -37,6 +37,7 @@
 --
 -- Game state (any thread):
 --   nier.game.is_loading()         true while a level/area loads (fast travel, load game); nil if unavailable
+--   nier.game.is_paused()          true while the pause menu is open (the game also pauses on focus loss)
 --   nier.game.flag(group, bit)     the game's own flag words, group = "STA" | "STP" | "GAME" | "DISP"
 --   nier.game.flags(group)         array of set bits (watch them live in the Game tab)
 --   nier.game.set_flag(group, bit, on)   game thread only; same as the game's MiscState.<GROUP>_ON/_OFF

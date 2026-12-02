@@ -13,6 +13,7 @@
 #include "Memory.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
+#include "sdk/GameState.hpp"
 #include "sdk/Player.hpp"
 
 #include "CameraHook.hpp"
@@ -137,6 +138,9 @@ const char* should_skip(uintptr_t self) {
     // (cutscenes, scripted cameras) are not reversed yet.
     if (const auto mode = mem::safe_read<int32_t>(self + sdk::offsets::cCameraGame::mode); !mode || *mode != 0) {
         return "camera mode != 0";
+    }
+    if (sdk::game::is_loading().value_or(false)) {
+        return "loading";
     }
     if (!sdk::Player::get()) {
         return "no player (loading / menu)";

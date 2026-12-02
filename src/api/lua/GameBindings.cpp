@@ -58,6 +58,12 @@ void bind_game(sol::state& lua, sol::table nier) {
         return v ? sol::optional<bool>{*v} : sol::nullopt;
     };
 
+    // true while the pause menu is open (incl. auto-pause on focus loss); nil if unavailable.
+    game["is_paused"] = []() -> sol::optional<bool> {
+        const auto v = sdk::game::is_paused();
+        return v ? sol::optional<bool>{*v} : sol::nullopt;
+    };
+
     // nier.game.flag("STP", 176) -> boolean (nil if unavailable / out of range)
     game["flag"] = [](const std::string& group, uint32_t bit) -> sol::optional<bool> {
         const auto v = sdk::game::flag(group_or_throw(group), bit);
