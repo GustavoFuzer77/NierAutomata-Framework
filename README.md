@@ -30,3 +30,16 @@ Copy `build/src/<Config>/dinput8.dll` and `data/nierframework/` into the folder 
 Built on top of the research in [AutomataMP](https://github.com/praydog/AutomataMP) by praydog,
 [kananlib](https://github.com/cursey/kananlib) and [safetyhook](https://github.com/cursey/safetyhook)
 by cursey. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
+Copyright (C) 2026 Gustavo Fuzer.
+
+NierFramework is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License v3.0](LICENSE).
+Forks and redistributed builds must keep this notice, ship their source under the same license
+and state what they changed. Third-party code keeps its own license, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+"NierFramework" is the name of the official project. Modified versions must not be presented
+as the official release; please use a different name for a fork.
