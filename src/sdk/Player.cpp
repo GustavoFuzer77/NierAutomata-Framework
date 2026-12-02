@@ -7,6 +7,7 @@
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
 #include "Offsets.hpp"
+#include "SehCall.hpp"
 
 #include "Player.hpp"
 
@@ -136,6 +137,17 @@ bool Player::set_hp(int32_t hp) const {
     return mem::safe_write<int32_t>(m_behavior + offsets::BehaviorAppBase::health, hp);
 }
 
+bool Player::refresh_weapons() const {
+    const auto fn = addresses::player_create_weapons != nullptr && addresses::player_create_weapons->ok()
+                        ? addresses::player_create_weapons->get()
+                        : std::nullopt;
+    const auto state = mem::safe_read<uint32_t>(m_behavior + offsets::Pl0000::action_state);
+    if (!fn || !state || *state > 3) {
+        return false;
+    }
+    return seh::call_void(*fn, m_behavior);
+}
+
 const char* to_string(Character c) {
     switch (c) {
     case Character::TwoB:
@@ -165,14 +177,55 @@ std::optional<int32_t> experience() {
     return a ? mem::safe_read<int32_t>(*a) : std::nullopt;
 }
 
-std::optional<EquippedWeapons> equipped_weapons() {
+// Weapons table of the current character: the game uses the table at +0x14 for 9S (+0x9409D9: model 0x10200 or
+// 0x10203 -> index 1, stride 0x14). TODO(reversing): validate live with 9S.
+static std::optional<uintptr_t> weapons_table() {
     const auto a = global(addresses::player_weapons);
+    if (!a) {
+        return std::nullopt;
+    }
+    const auto player = Player::get();
+    const auto model = player ? player->model_id() : std::nullopt;
+    const bool nine_s = model && (*model == 0x10200 || *model == 0x10203);
+    return *a + (nine_s ? 0x14 : 0);
+}
+
+std::optional<EquippedWeapons> equipped_weapons() {
+    const auto a = weapons_table();
     return a ? mem::safe_read<EquippedWeapons>(*a) : std::nullopt;
 }
 
 std::optional<PodPrograms> pod_programs() {
     const auto a = global(addresses::player_pod_programs);
     return a ? mem::safe_read<PodPrograms>(*a) : std::nullopt;
+}
+
+namespace {
+// Weapon ids of the game's weapon upgrade table (rows id/level/cost/material, stride 0xB8), read live on build
+// 0x6AC89519 (2026-12-02): 117 rows, 39 weapons. 1875-1877 are probably DLC weapons.
+constexpr int32_t KNOWN_WEAPONS[] = {1003, 1013, 1020, 1030, 1040, 1050, 1060, 1070, 1071, 1080, 1090, 1203, 1213, 1220,
+    1230, 1240, 1250, 1260, 1261, 1270, 1400, 1420, 1430, 1440, 1450, 1460, 1470, 1471, 1480, 1600, 1610, 1620, 1621,
+    1630, 1640, 1650, 1875, 1876, 1877};
+} // namespace
+
+bool is_known_weapon(int32_t weapon_id) {
+    return std::find(std::begin(KNOWN_WEAPONS), std::end(KNOWN_WEAPONS), weapon_id) != std::end(KNOWN_WEAPONS);
+}
+
+bool set_pod_program(int pod, int32_t program_id) {
+    const auto a = global(addresses::player_pod_programs);
+    if (!a || pod < 0 || pod > 2 || program_id < 0 || program_id > MAX_POD_PROGRAM) {
+        return false;
+    }
+    return mem::safe_write<int32_t>(*a + pod * sizeof(int32_t), program_id);
+}
+
+bool set_weapon(int set, int slot, int32_t weapon_id) {
+    const auto a = weapons_table();
+    if (!a || set < 0 || set > 1 || slot < 0 || slot > 1 || (weapon_id != -1 && !is_known_weapon(weapon_id))) {
+        return false;
+    }
+    return mem::safe_write<int32_t>(*a + (set * 2 + slot) * sizeof(int32_t), weapon_id);
 }
 
 bool set_money(int32_t value) {

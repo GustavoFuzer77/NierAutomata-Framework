@@ -1,4 +1,5 @@
 #include <chrono>
+#include <format>
 
 #include <imgui.h>
 #include <spdlog/spdlog.h>
@@ -157,10 +158,10 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             auto sets = lua.create_table();
             for (int set = 0; set < 2; ++set) {
                 auto slot = lua.create_table();
-                if (w->ids[set][0] >= 0) {
+                if (w->ids[set][0] > 0) { // -1 and 0 both mean empty
                     slot["light"] = w->ids[set][0];
                 }
-                if (w->ids[set][1] >= 0) {
+                if (w->ids[set][1] > 0) {
                     slot["heavy"] = w->ids[set][1];
                 }
                 sets[set + 1] = slot;
@@ -199,6 +200,53 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             throw sol::error{"nier.player.set_money must be called on the game thread (inside nier.on_update)"};
         }
         return sdk::set_money(value);
+    };
+    // Pod program: pod = "A"/"B"/"C", id 0 (none) .. 24. Applies immediately. Raises on bad arguments.
+    player_tbl["set_pod_program"] = [](const std::string& pod, int32_t id) -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_pod_program must be called on the game thread (inside nier.on_update)"};
+        }
+        const int index = pod == "A" ? 0 : pod == "B" ? 1 : pod == "C" ? 2 : -1;
+        if (index < 0) {
+            throw sol::error{"nier.player.set_pod_program: pod must be \"A\", \"B\" or \"C\""};
+        }
+        if (id < 0 || id > sdk::MAX_POD_PROGRAM) {
+            throw sol::error{std::format("nier.player.set_pod_program: program id must be 0..{}", sdk::MAX_POD_PROGRAM)};
+        }
+        return sdk::set_pod_program(index, id);
+    };
+    // Weapon slot: set 1/2, slot "light"/"heavy", id = weapon item id or nil (empty). Returns written, applied:
+    // applied = the weapons were rebuilt now (player idle / moving); otherwise they change at the next pause / menu
+    // close. Raises on bad arguments or unknown weapon ids (they could crash the game).
+    player_tbl["set_weapon"] = [](int set, const std::string& slot, sol::optional<int32_t> id) -> std::tuple<bool, bool> {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_weapon must be called on the game thread (inside nier.on_update)"};
+        }
+        if (set != 1 && set != 2) {
+            throw sol::error{"nier.player.set_weapon: set must be 1 or 2"};
+        }
+        const int slot_index = slot == "light" ? 0 : slot == "heavy" ? 1 : -1;
+        if (slot_index < 0) {
+            throw sol::error{"nier.player.set_weapon: slot must be \"light\" or \"heavy\""};
+        }
+        const int32_t weapon = id.value_or(-1);
+        if (weapon != -1 && !sdk::is_known_weapon(weapon)) {
+            throw sol::error{std::format("nier.player.set_weapon: unknown weapon id {}", weapon)};
+        }
+        if (!sdk::set_weapon(set - 1, slot_index, weapon)) {
+            return {false, false};
+        }
+        const auto player = sdk::Player::get();
+        return {true, player && player->refresh_weapons()};
+    };
+    // Rebuilds the weapons from the equipped table now (after several set_weapon calls, or to retry when
+    // set_weapon returned applied = false). Game thread only; false if the player is busy (attacking, ...).
+    player_tbl["refresh_weapons"] = []() -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.refresh_weapons must be called on the game thread (inside nier.on_update)"};
+        }
+        const auto player = sdk::Player::get();
+        return player && player->refresh_weapons();
     };
     nier["player"] = player_tbl;
 

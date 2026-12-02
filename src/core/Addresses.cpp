@@ -140,6 +140,17 @@ void register_all(core::AnchorResolver& r) {
                           .via(Strategy::pattern("83 BB ? ? ? ? 01 48 8D 05 ? ? ? ? 75 07 48 8D 05").rip(10))
                           .via(Strategy::pattern("4C 8D 3D ? ? ? ? 48 8B FB 48 8B F3 83 FB 01").rip(3));
 
+    // --- Create player weapons ----------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): void CreateWeapons(Pl0000* this) (+0x485560) builds the
+    // player's weapon entities ("NPCWeapon" / "NPCWeaponParent") from the PlayerWeapons table. Found with a hardware
+    // read breakpoint on that table while unpausing: on menu close +0x940A20 compares the copy taken when the menu
+    // opened (+0x13FD820) with the table and calls this when a weapon changed. Also called by the player init (+0x4290E0).
+    // Primary: that compare loop + call. Fallback: the player init call ("mov [rdi+0x107D8], r15d / mov rcx, rdi / call").
+    player_create_weapons = &r.add("PlayerCreateWeapons", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                                 .via(Strategy::pattern("8B 04 0A 39 01 75 0B 48 83 C1 04 49 3B C8 7C F0 EB 1C 48 8B CE E8").rip(22))
+                                 .via(Strategy::pattern("44 89 BF D8 07 01 00 48 8B CF E8").rip(11))
+                                 .via(Strategy::string_ref("NPCWeaponParent", true).function_start());
+
     // --- Pod programs -------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02): int32 programs[3] = program of Pod A, B, C.
     // Live: changing Pod C's program (Scanner -> Laser) changed only +8 (24 -> 1). The code that gives Pod B

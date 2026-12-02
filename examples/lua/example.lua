@@ -18,6 +18,11 @@
 --                                    pod ("A"/"B"/"C"), pod_programs = { A = id, B = id, C = id } (raw program ids) } or nil
 --   nier.player.set_hp(hp)         game thread only; clamped to 0..hp_max. false if there is no player
 --   nier.player.set_money(g)       game thread only; negative -> 0
+--   nier.player.set_pod_program(pod, id)      game thread; pod "A"/"B"/"C", id 0 (none)..24; applies immediately
+--   nier.player.set_weapon(set, slot, id|nil) game thread; set 1/2, slot "light"/"heavy", known weapon id or nil (empty);
+--                                             returns written, applied (applied = rebuilt now; false while attacking ->
+--                                             call nier.player.refresh_weapons() later, or it shows up at the next pause)
+--   nier.player.refresh_weapons()             game thread; rebuilds the weapons now, false if the player is busy
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
 --                                   18 evade, 20 heavy attack; other values not mapped yet)
 --   nier.get_player_entity()       Entity or nil

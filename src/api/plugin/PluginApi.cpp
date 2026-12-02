@@ -294,6 +294,22 @@ bool api_player_set_money(int32_t money) {
     return core::game_thread::is_game_thread() && sdk::set_money(money);
 }
 
+bool api_player_set_pod_program(int32_t pod, int32_t program_id) {
+    return core::game_thread::is_game_thread() && sdk::set_pod_program(pod, program_id);
+}
+
+bool api_player_set_weapon(int32_t set, int32_t slot, int32_t weapon_id) {
+    return core::game_thread::is_game_thread() && sdk::set_weapon(set, slot, weapon_id);
+}
+
+bool api_player_refresh_weapons() {
+    if (!core::game_thread::is_game_thread()) {
+        return false;
+    }
+    const auto player = sdk::Player::get();
+    return player && player->refresh_weapons();
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -320,6 +336,9 @@ const NierFWFunctions g_functions{
     .get_player_info = &api_get_player_info,
     .player_set_hp = &api_player_set_hp,
     .player_set_money = &api_player_set_money,
+    .player_set_pod_program = &api_player_set_pod_program,
+    .player_set_weapon = &api_player_set_weapon,
+    .player_refresh_weapons = &api_player_refresh_weapons,
 };
 } // namespace
 

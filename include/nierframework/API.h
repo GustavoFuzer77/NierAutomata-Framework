@@ -73,7 +73,7 @@ typedef struct NierFWPlayerInfo {
     int32_t exp;
     int32_t money;
     int32_t weapon_set;     /* active weapon set: 0 = set 1, 1 = set 2 */
-    int32_t weapons[2][2];  /* item ids [set][0 = light attack, 1 = heavy attack], -1 = empty */
+    int32_t weapons[2][2];  /* item ids [set][0 = light attack, 1 = heavy attack], -1 or 0 = empty */
     int32_t pod;            /* active Pod: 0 = A, 1 = B, 2 = C */
     int32_t pod_programs[3]; /* raw program id of Pod A, B, C */
 } NierFWPlayerInfo;
@@ -128,6 +128,11 @@ typedef struct NierFWFunctions {
     bool (*get_player_info)(NierFWPlayerInfo* out); /* any thread; false if no controlled character */
     bool (*player_set_hp)(int32_t hp);              /* game thread only; clamped to 0..hp_max */
     bool (*player_set_money)(int32_t money);        /* game thread only; negative -> 0 */
+    bool (*player_set_pod_program)(int32_t pod, int32_t program_id); /* game thread; pod 0..2 (A/B/C), id 0 (none)..24 */
+    bool (*player_set_weapon)(int32_t set, int32_t slot, int32_t weapon_id); /* game thread; set 0/1, slot 0 light/1 heavy,
+                                                                                 known weapon id or -1; shows up after
+                                                                                 player_refresh_weapons or the next pause */
+    bool (*player_refresh_weapons)(void); /* game thread; rebuilds the weapons now, false if the player is busy */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

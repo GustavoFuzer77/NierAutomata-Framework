@@ -91,7 +91,7 @@ void draw_player_panel() {
                 row("");
             }
             const bool active = set && *set == s;
-            const auto id = [](int32_t v) { return v >= 0 ? std::to_string(v) : std::string{"empty"}; };
+            const auto id = [](int32_t v) { return v > 0 ? std::to_string(v) : std::string{"empty"}; };
             const auto text = std::format("Set {}: light {}, heavy {}{}", s + 1, id(w->ids[s][0]), id(w->ids[s][1]), active ? "  (active)" : "");
             if (active) {
                 ImGui::TextUnformatted(text.c_str());

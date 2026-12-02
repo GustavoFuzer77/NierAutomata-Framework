@@ -20,5 +20,8 @@ nier.on_frame(function()
     local ok_hp = pcall(nier.player.set_hp, 1) -- render thread -> must error, not write
     local ok_money = pcall(nier.player.set_money, 1)
     nier.log("SMOKETEST player setters off-thread ok =", ok_hp, ok_money)
+    local ok_pod = pcall(nier.player.set_pod_program, "A", 1)
+    local ok_wpn = pcall(nier.player.set_weapon, 1, "light", 1070)
+    nier.log("SMOKETEST equipment setters off-thread ok =", ok_pod, ok_wpn)
     nier.log("SMOKETEST script.list count =", #nier.script.list(), "get =", nier.script.get("Pl0000.setCamReset"))
 end)
