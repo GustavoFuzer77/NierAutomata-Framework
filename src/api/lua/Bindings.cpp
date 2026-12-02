@@ -10,6 +10,7 @@
 
 #include "CameraBindings.hpp"
 #include "EntityBindings.hpp"
+#include "GameBindings.hpp"
 
 #include "Bindings.hpp"
 
@@ -67,6 +68,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
 
     bind_entities(lua, nier);
     bind_camera(lua, nier);
+    bind_game(lua, nier);
 
     // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
     nier["time"] = [] {

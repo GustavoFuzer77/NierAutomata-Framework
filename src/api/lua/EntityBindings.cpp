@@ -7,7 +7,7 @@
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 #include "sdk/Rtti.hpp"
-#include "sdk/ScriptFunctions.hpp"
+#include "sdk/ScriptCatalog.hpp"
 
 #include "EntityBindings.hpp"
 
@@ -38,55 +38,55 @@ void require_game_thread(const char* what) {
     }
 }
 
-// Calls a known script function on the entity's behavior. Returns the value (or true for void) / nil.
-sol::object call_script(const LuaEntity& e, const std::string& name, sol::optional<int32_t> arg, sol::this_state ts) {
+// Lua value -> script argument (numbers keep integer-ness so int parameters reject 1.5).
+sdk::script::Value to_value(const sol::object& o) {
+    switch (o.get_type()) {
+    case sol::type::boolean: return o.as<bool>();
+    case sol::type::number:
+        if (o.is<int64_t>()) {
+            return o.as<int64_t>();
+        }
+        return o.as<double>();
+    default: return std::monostate{};
+    }
+}
+
+sol::object from_value(const sdk::script::Value& v, sol::state_view lua) {
+    if (const auto* b = std::get_if<bool>(&v)) {
+        return sol::make_object(lua, *b);
+    }
+    if (const auto* i = std::get_if<int64_t>(&v)) {
+        return sol::make_object(lua, *i);
+    }
+    if (const auto* d = std::get_if<double>(&v)) {
+        return sol::make_object(lua, *d);
+    }
+    return sol::make_object(lua, true); // void: true = called
+}
+
+// Calls a game script function on the entity's behavior: e:call("Pl0000.setCamReset"),
+// e:call("BehaviorAppBase.requestAnimSpdRate", 1.5). Returns the result (true for void), or nil if
+// the entity is gone. Errors: unknown function, wrong arguments, wrong class, wrong thread.
+sol::object call_script(const LuaEntity& e, const std::string& name, const std::vector<sdk::script::Value>& args, sol::this_state ts) {
     sol::state_view lua{ts};
     require_game_thread("entity:call");
+
+    const auto cat = sdk::script::catalog();
+    const auto* fn = cat ? sdk::script::find_function(*cat, name) : nullptr;
+    if (fn == nullptr) {
+        throw sol::error{std::format("entity:call: unknown script function '{}' (see nier.script.list())", name)};
+    }
 
     const auto r = resolve(e);
     if (!r || !r->behavior) {
         return sol::make_object(lua, sol::lua_nil);
     }
 
-    const auto* k = sdk::script::find_known(name);
-    if (k == nullptr) {
-        throw sol::error{std::format("entity:call: unknown script function '{}'", name)};
+    const auto res = sdk::script::call(*fn, *r->behavior, args);
+    if (!res.value) {
+        throw sol::error{"entity:call: " + res.error};
     }
-
-    switch (k->shape) {
-    case sdk::script::Shape::I32: {
-        const auto res = sdk::script::call_i32(name, *r->behavior);
-        if (!res.value) {
-            throw sol::error{res.error};
-        }
-        return sol::make_object(lua, *res.value);
-    }
-    case sdk::script::Shape::F32: {
-        const auto res = sdk::script::call_f32(name, *r->behavior);
-        if (!res.value) {
-            throw sol::error{res.error};
-        }
-        return sol::make_object(lua, *res.value);
-    }
-    case sdk::script::Shape::Void: {
-        const auto res = sdk::script::call_void(name, *r->behavior);
-        if (!res.value) {
-            throw sol::error{res.error};
-        }
-        return sol::make_object(lua, true);
-    }
-    case sdk::script::Shape::VoidI32: {
-        if (!arg) {
-            throw sol::error{std::format("entity:call: '{}' needs an integer argument", name)};
-        }
-        const auto res = sdk::script::call_void_i32(name, *r->behavior, *arg);
-        if (!res.value) {
-            throw sol::error{res.error};
-        }
-        return sol::make_object(lua, true);
-    }
-    }
-    return sol::make_object(lua, sol::lua_nil);
+    return from_value(*res.value, lua);
 }
 } // namespace
 
@@ -163,12 +163,16 @@ void bind_entities(sol::state& lua, sol::table nier) {
         },
 
         // Game's own getHp / getHpMax (game thread only).
-        "get_hp", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHp", sol::nullopt, ts); },
-        "get_hp_max", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHpMax", sol::nullopt, ts); },
+        "get_hp", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHp", {}, ts); },
+        "get_hp_max", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHpMax", {}, ts); },
 
-        // Any known script function: entity:call("Behavior.setSuspend", 1)
-        "call", [](const LuaEntity& e, const std::string& name, sol::optional<int32_t> arg, sol::this_state ts) {
-            return call_script(e, name, arg, ts);
+        // Any game script function owned by the entity's class: e:call("Behavior.setSuspend", 1)
+        "call", [](const LuaEntity& e, const std::string& name, sol::variadic_args va, sol::this_state ts) {
+            std::vector<sdk::script::Value> args{};
+            for (const auto& a : va) {
+                args.push_back(to_value(a));
+            }
+            return call_script(e, name, args, ts);
         },
 
         sol::meta_function::to_string, [](const LuaEntity& e) {

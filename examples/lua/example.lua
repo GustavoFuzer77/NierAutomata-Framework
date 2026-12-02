@@ -35,10 +35,24 @@
 --   nier.camera.clear_offset()
 --   nier.camera.status()           "active", "paused: <reason>", "idle", "overridden by the Camera tab", "unavailable"
 --
+-- Game state (any thread):
+--   nier.game.is_loading()         true while a level/area loads (fast travel, load game); nil if unavailable
+--   nier.game.flag(group, bit)     the game's own flag words, group = "STA" | "STP" | "GAME" | "DISP"
+--   nier.game.flags(group)         array of set bits (watch them live in the Game tab)
+--   nier.game.set_flag(group, bit, on)   game thread only; same as the game's MiscState.<GROUP>_ON/_OFF
+--   nier.game.known                observed bits: STP_LOADING (176), GAME_TALKING (24)
+--
+-- Game script functions (the game's own "Class.function" registry, 869 on this build):
+--   nier.script.list([filter])     array of { name, signature, owner, on_entity, callable, args, returns }
+--   nier.script.get(name)          one description or nil. Browse them in the Functions tab.
+--   e:call(name, ...)              call one on an entity (game thread): e:call("Pl0000.setCamReset"),
+--                                  e:call("BehaviorAppBase.requestAnimSpdRate", 1.5). Arguments and return
+--                                  values: integer / number / boolean, checked against the real signature.
+--
 -- Entity (holds only a handle; methods return nil once the entity is gone):
 --   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")
 --   e:get_position() -> x, y, z    e:get_facing()    e:get_health_field()
---   game thread only: e:get_hp(), e:get_hp_max(), e:call("Behavior.setSuspend", 1), e:set_position(x, y, z) [experimental]
+--   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) [experimental]
 
 nier.log("example.lua loaded")
 

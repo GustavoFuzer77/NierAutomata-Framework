@@ -7,6 +7,7 @@ add_executable(nierfw-tests
     ${CMAKE_SOURCE_DIR}/src/core/AnchorResolver.cpp
     ${CMAKE_SOURCE_DIR}/src/core/Addresses.cpp
     ${CMAKE_SOURCE_DIR}/src/sdk/Rtti.cpp
+    ${CMAKE_SOURCE_DIR}/src/sdk/ScriptSignature.cpp
 )
 target_include_directories(nierfw-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(nierfw-tests PRIVATE kananlib spdlog::spdlog)

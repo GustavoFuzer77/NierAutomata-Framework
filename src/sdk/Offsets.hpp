@@ -79,4 +79,17 @@ inline constexpr uint32_t flags_hi = 0x152; // uint16; bit 0 = player is NOT in 
                                             // states of +0x964C40's jump table. Live: set even while walking /
                                             // running, so it is NOT a combat flag (use Pl0000::action_state).
 } // namespace PlHudCtrl
+
+// Game flag words (addresses::game_flags = STA). NierFramework reversing, build 0x6AC89519 (2026-12-02),
+// from the MiscState.*_CK/_ON/_OFF script functions. Bit n = word n>>5, mask 0x80000000 >> (n & 31).
+namespace GameFlags {
+inline constexpr uint32_t sta = 0x0;   // 4 words (next array starts at +0x10)
+inline constexpr uint32_t stp = 0x10;  // 8 words
+inline constexpr uint32_t game = 0x30; // 2 words
+inline constexpr uint32_t disp = 0x38; // TODO(reversing): real size unknown, 2 words assumed
+inline constexpr uint32_t sta_bits = 128;
+inline constexpr uint32_t stp_bits = 256;
+inline constexpr uint32_t game_bits = 64;
+inline constexpr uint32_t disp_bits = 64;
+} // namespace GameFlags
 } // namespace nierfw::sdk::offsets

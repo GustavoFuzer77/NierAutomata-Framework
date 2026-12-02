@@ -1,0 +1,17 @@
+-- Smoke test: nier.game / nier.script without a game (anchors unavailable -> nil / empty, no crash).
+local done = false
+
+nier.on_frame(function()
+    if done then
+        return
+    end
+    done = true
+    nier.log("SMOKETEST game.is_loading =", nier.game.is_loading())
+    nier.log("SMOKETEST game.flag =", nier.game.flag("STP", nier.game.known.STP_LOADING))
+    nier.log("SMOKETEST game.flags count =", #nier.game.flags("GAME"))
+    local ok, err = pcall(nier.game.flag, "NOPE", 1)
+    nier.log("SMOKETEST game.flag bad group ok =", ok, "msg =", err and err:match("unknown flag group") ~= nil)
+    ok = pcall(nier.game.set_flag, "DISP", 1, true) -- render thread -> must error, not write
+    nier.log("SMOKETEST game.set_flag off-thread ok =", ok)
+    nier.log("SMOKETEST script.list count =", #nier.script.list(), "get =", nier.script.get("Pl0000.setCamReset"))
+end)

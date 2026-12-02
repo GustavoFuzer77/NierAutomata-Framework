@@ -79,6 +79,10 @@ std::optional<uintptr_t> find(std::string_view name) {
     return result;
 }
 
+void for_each_node(const std::function<bool(uintptr_t node)>& fn) {
+    walk([&](uintptr_t node) { return fn(node); });
+}
+
 Summary summarize() {
     Summary s{};
     s.available = head().has_value();

@@ -66,6 +66,29 @@ void register_all(core::AnchorResolver& r) {
                        .via(Strategy::pattern("33 D2 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 C7 05 ? ? ? ? 00 00 00 00").rip(5))
                        .via(Strategy::pattern("48 8B D9 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8B CB E8").rip(6));
 
+    // --- Game flag words (MiscState.STA_* / STP_* / GAME_* / DISP_*) ------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02): the script functions MiscState.STA_CK/ON/OFF,
+    // STP_*, GAME_* and DISP_* ignore `this` and test/set bit n (MSB-first: word n>>5, mask
+    // 0x80000000 >> (n & 31)) of four global uint32 arrays: STA (this anchor), STP (+0x10), GAME (+0x30),
+    // DISP (+0x38). Live recording: STP bit 176 = loading, GAME bit 24 = talking to an NPC.
+    // Primary: the player HUD update (+0x964C40) "cmp [..], eax / jnz / test byte [STA], 0x20 / jnz / test rsi, rsi".
+    // Fallback: 14 small CharacterController checks "sub rsp,28 / test dword [STP], 0x200000 / jnz /
+    // test dword [STP+4], 0x20000000 / jnz" (all must agree), then STP - 0x10.
+    game_flags = &r.add("GameFlags", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                      .via(Strategy::pattern("75 ? F6 05 ? ? ? ? 20 75 ? 48 85 F6").rip(4).add(1))
+                      .via(Strategy::pattern("48 83 EC 28 F7 05 ? ? ? ? 00 00 20 00 75 ? F7 05 ? ? ? ? 00 00 00 20 75").rip(6).add(4).add(-0x10));
+
+    // --- Loading flag ------------------------------------------------------------------------------
+    // FROM AutomataMP (não validado na build atual): shared/sdk/Game.cpp is_loading()
+    // "sub rsp,28 / call / mov dword [flag], 1": 1 = not loading. Validated live on build 0x6AC89519
+    // (2026-12-02): 0 during a fast-travel load, 1 in gameplay / menus / dialogue.
+    // Fallbacks (NierFramework reversing): the only other direct accesses of the flag:
+    //   "sub rsp,78 / cmp dword [flag], 0 / jz" (reader) and "int3 / mov dword [flag], 0 / jmp" (load start).
+    loading_flag = &r.add("LoadingFlag", AnchorKind::Global, FROM_AMP)
+                        .via(Strategy::pattern("48 83 EC 28 E8 ? ? ? ? C7 05 ? ? ? ? 01 00 00 00").rip(11).add(4))
+                        .via(Strategy::pattern("48 83 EC 78 83 3D ? ? ? ? 00 0F 84").rip(6).add(1))
+                        .via(Strategy::pattern("CC C7 05 ? ? ? ? 00 00 00 00 E9 ? ? ? ? CC").rip(3).add(4));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

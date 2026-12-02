@@ -108,6 +108,14 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
+- `nier.game.is_loading/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading) and the
+  game's flag words STA/STP/GAME/DISP (GameFlags anchor; bit n = word n>>5, mask 0x80000000>>(n&31), exactly what
+  the `MiscState.<GROUP>_CK/_ON/_OFF` script functions do). Observed: STP 176 = loading, GAME 24 = talking.
+- Script functions (src/sdk/ScriptCatalog, ScriptSignature): every node of the game's script-function list is a
+  `hap::detail::PuidClassCall2<Owner, MemberFn>` whose RTTI name encodes the C++ signature; names come from
+  CRC-matching "Class.function" strings in .rdata (869/869 on build 0x6AC89519). `nier.script.list/get`, the
+  Functions tab, and `e:call(name, ...)` (generic SEH-guarded call, int/float/bool/enum, <= 4 args, entity-owned
+  classes only; hap::/app:: "system" owners need objects we can't locate yet).
 - `Entity` usertype holds only a handle and re-resolves on every call (destroyed -> nil). Game-thread-only
   methods (`get_hp`, `get_hp_max`, `call`, `set_position`) raise a Lua error elsewhere.
 - `imgui.*` (text, text_colored, button, checkbox, slider_float, input_text, collapsing_header, same_line, separator)

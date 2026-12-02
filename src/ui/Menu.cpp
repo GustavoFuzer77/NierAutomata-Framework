@@ -3,6 +3,7 @@
 #include "AnchorsPanel.hpp"
 #include "CameraPanel.hpp"
 #include "EntityExplorer.hpp"
+#include "GamePanel.hpp"
 #include "LogConsole.hpp"
 #include "PlayerPanel.hpp"
 #include "PluginsPanel.hpp"
@@ -99,6 +100,8 @@ void draw(bool menu_open) {
             {"selftest: General", &draw_general_tab},
             {"selftest: Player", &draw_player_panel},
             {"selftest: Camera", &draw_camera_panel},
+            {"selftest: Game", &draw_game_panel},
+            {"selftest: Functions", &draw_functions_panel},
             {"selftest: Entities", &draw_entity_explorer},
             {"selftest: Scripts", &draw_scripts_panel},
             {"selftest: Plugins", &draw_plugins_panel},
@@ -133,6 +136,14 @@ void draw(bool menu_open) {
             }
             if (ImGui::BeginTabItem("Camera")) {
                 draw_camera_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Game")) {
+                draw_game_panel();
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Functions")) {
+                draw_functions_panel();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Entities")) {
