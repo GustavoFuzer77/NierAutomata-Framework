@@ -56,6 +56,16 @@ void register_all(core::AnchorResolver& r) {
                          .via(Strategy::rtti_vtable("class cCameraGame").add(2 * sizeof(void*)).deref())
                          .via(Strategy::pattern("40 55 53 57 48 8D 6C 24 ? 48 81 EC F0 00 00 00 48 8B D9 E8 ? ? ? ? 48 89 83 70 03 00 00"));
 
+    // --- Player HUD controller ---------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-01): global object whose +0x150 flags are
+    // rebuilt every frame by +0x964C40 from the player's action state (combat-stance bit validated live,
+    // see sdk/Offsets.hpp PlHudCtrl). CE RTTI: lib::StaticArray<UIPlHudManager::sUICtrl,8,8>.
+    // Primary: a teardown function "xor edx,edx / lea rcx,[HUD] / call / lea rcx,[..] / call / mov qword [..],0".
+    // Fallback: a different function "mov rbx,rcx / lea rcx,[HUD] / call / lea rcx,[..] / call / mov rcx,rbx / call".
+    pl_hud_ctrl = &r.add("PlHudCtrl", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                       .via(Strategy::pattern("33 D2 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 C7 05 ? ? ? ? 00 00 00 00").rip(5))
+                       .via(Strategy::pattern("48 8B D9 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8D 0D ? ? ? ? E8 ? ? ? ? 48 8B CB E8").rip(6));
+
     // --- Script function list --------------------------------------------------------------------
     // FROM AutomataMP (não validado na build atual): sdk/ScriptFunctions.cpp
     // xref to "EntityLayout.enableCreateEntity", then "mov rax, [rip+X]" within 10 instructions.

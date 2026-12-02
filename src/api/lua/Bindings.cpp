@@ -3,6 +3,9 @@
 #include <imgui.h>
 #include <spdlog/spdlog.h>
 
+#include "core/Addresses.hpp"
+#include "core/Memory.hpp"
+#include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 
 #include "CameraBindings.hpp"
@@ -93,6 +96,15 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         t["handle"] = player->entity().handle().value_or(0);
         t["position"] = lua.create_table_with("x", pos->x, "y", pos->y, "z", pos->z);
         t["facing"] = *facing;
+
+        // Combat stance (HUD controller bit; nil if the PlHudCtrl anchor failed): true while attacking /
+        // dodging and a few seconds after, enemies or not.
+        if (addresses::pl_hud_ctrl != nullptr && addresses::pl_hud_ctrl->ok()) {
+            const auto hi = mem::safe_read<uint16_t>(*addresses::pl_hud_ctrl->get() + sdk::offsets::PlHudCtrl::flags_hi);
+            if (hi) {
+                t["combat_stance"] = (*hi & sdk::offsets::PlHudCtrl::combat_stance_bit) != 0;
+            }
+        }
         return t;
     };
 

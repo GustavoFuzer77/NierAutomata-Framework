@@ -12,6 +12,7 @@ inline core::Anchor* entity_list{};           // EntityList** (pointer to the gl
 inline core::Anchor* current_player_handle{}; // uint32_t* handle of the controlled entity
 inline core::Anchor* camera_game{};           // CameraGame* (global instance)
 inline core::Anchor* script_functions{};      // ScriptFunction** (head of the script-function list)
+inline core::Anchor* pl_hud_ctrl{};           // player HUD controller (global object), see offsets::PlHudCtrl
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)

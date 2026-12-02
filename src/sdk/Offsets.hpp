@@ -64,4 +64,15 @@ inline constexpr uint32_t pitch = 0x3F0;           // float radians (~0 .. -1.29
 inline constexpr uint32_t yaw = 0x3F4;             // float radians, wrapped to [-pi, pi]. Live
 inline constexpr uint32_t collision_push = 0x550;  // float desired - actual distance (walls). Live
 } // namespace cCameraGame
+
+// Player HUD controller: global object (addresses::pl_hud_ctrl). NierFramework reversing, build
+// 0x6AC89519 (2026-12-01). +0x964C40 zeroes +0x150 every frame, then ORs bits computed from the player's
+// action state (Pl0000 vfunc +0x350 gate, action-state switch, CharacterController checks).
+namespace PlHudCtrl {
+inline constexpr uint32_t flags = 0x150;    // uint16 HUD flags (meaning of the low bits unknown: TODO(reversing))
+inline constexpr uint32_t flags_hi = 0x152; // uint16; bit 0 = combat stance (set while attacking / dodging,
+                                            // drops a few seconds after; also when attacking with no enemy).
+                                            // Validated live: 0 at rest, 1 in fights and when swinging at air.
+inline constexpr uint16_t combat_stance_bit = 0x1;
+} // namespace PlHudCtrl
 } // namespace nierfw::sdk::offsets
