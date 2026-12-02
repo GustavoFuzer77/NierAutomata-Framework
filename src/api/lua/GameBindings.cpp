@@ -83,6 +83,10 @@ void bind_game(sol::state& lua, sol::table nier) {
         }
     };
 
+    // Clearer names for the same thing (get_speed / set_speed stay as aliases).
+    game["get_character_speed"] = game["get_speed"];
+    game["set_character_speed"] = game["set_speed"];
+
     // nier.game.flag("STP", 176) -> boolean (nil if unavailable / out of range)
     game["flag"] = [](const std::string& group, uint32_t bit) -> sol::optional<bool> {
         const auto v = sdk::game::flag(group_or_throw(group), bit);

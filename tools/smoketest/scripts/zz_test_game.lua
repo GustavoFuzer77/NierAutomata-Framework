@@ -15,5 +15,7 @@ nier.on_frame(function()
     nier.log("SMOKETEST game.set_flag off-thread ok =", ok)
     ok = pcall(nier.game.set_speed, 0.5) -- render thread -> must error, not write
     nier.log("SMOKETEST game.get_speed =", nier.game.get_speed(), "set_speed off-thread ok =", ok)
+    nier.log("SMOKETEST game.character_speed aliases =", nier.game.get_character_speed == nier.game.get_speed,
+        nier.game.set_character_speed == nier.game.set_speed)
     nier.log("SMOKETEST script.list count =", #nier.script.list(), "get =", nier.script.get("Pl0000.setCamReset"))
 end)
