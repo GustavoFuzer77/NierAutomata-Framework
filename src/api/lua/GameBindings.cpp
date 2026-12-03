@@ -3,6 +3,7 @@
 
 #include "core/GameThread.hpp"
 #include "sdk/GameState.hpp"
+#include "sdk/GameText.hpp"
 #include "sdk/ScriptCatalog.hpp"
 
 #include "GameBindings.hpp"
@@ -59,6 +60,23 @@ void bind_game(sol::state& lua, sol::table nier) {
     game["is_loading"] = []() -> sol::optional<bool> {
         const auto v = sdk::game::is_loading();
         return v ? sol::optional<bool>{*v} : sol::nullopt;
+    };
+
+    // Place the player is in: id, name (as the loading screen shows it, game language; nil if none). nil if unavailable.
+    // Any thread.
+    game["location"] = [](sol::this_state ts) -> std::tuple<sol::object, sol::object> {
+        sol::state_view lua{ts};
+        const auto id = sdk::game::location();
+        if (!id) {
+            return {sol::make_object(lua, sol::lua_nil), sol::make_object(lua, sol::lua_nil)};
+        }
+        const auto name = sdk::text::location_name(*id);
+        return {sol::make_object(lua, *id), name ? sol::make_object(lua, *name) : sol::make_object(lua, sol::lua_nil)};
+    };
+    // Name of any location id (0..210), or nil.
+    game["location_name"] = [](int32_t id, sol::this_state ts) -> sol::object {
+        const auto name = sdk::text::location_name(id);
+        return name ? sol::make_object(ts, *name) : sol::make_object(ts, sol::lua_nil);
     };
 
     // true while the pause menu is open (incl. auto-pause on focus loss); nil if unavailable.

@@ -26,6 +26,10 @@ bool set_flag(FlagGroup g, uint32_t bit, bool on);
 // true while a level/area is loading (fast travel, load game...). nullopt if the anchor failed.
 std::optional<bool> is_loading();
 
+// Id of the place the player is in (CurrentLocation anchor; the id the loading screen names): Resistance Camp 160,
+// Forest Castle 85 (seen live). Saved with the game, kept during loads. nullopt if the anchor failed.
+std::optional<int32_t> location();
+
 // true while the pause menu is open (also when the game auto-pauses on focus loss). nullopt if unavailable.
 std::optional<bool> is_paused();
 

@@ -131,7 +131,10 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
-- `nier.game.is_loading/is_paused/get_speed/set_speed (aliases get/set_character_speed)/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading),
+- `nier.game.location()` -> id, name / `location_name(id)` (CurrentLocation anchor +0x1494A04 = the id the loading screen
+  names, several ids per area; name = LocationNameHash(id, 0, 0) looked up in the UI texts). UI texts = MCD message sets
+  (src/sdk/UiText: UiTextResource anchor finds a set by name, MCD at resource+0x10, format in UiText.hpp; 2025/2025
+  "core" messages decoded live). `nier.text(key)` searches the text tables, then the "core" UI set. `nier.game.is_loading/is_paused/get_speed/set_speed (aliases get/set_character_speed)/flag/flags/set_flag/known` (src/sdk/GameState): LoadingFlag anchor (0 while loading),
   PauseState anchor (bit 0x20 = pause menu open, incl. auto-pause on focus loss), SpeedManager anchor (category 0 of 4
   cascading speed categories; observed: character speed, player and enemies, not camera/world; set_speed game thread only, 0.05..4.0) and the
   game's flag words STA/STP/GAME/DISP (GameFlags anchor; bit n = word n>>5, mask 0x80000000>>(n&31), exactly what

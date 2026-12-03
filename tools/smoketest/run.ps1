@@ -63,6 +63,7 @@ $required = @(
     "SMOKETEST equipment bad args rejected =\s+true\s+true\s+true\s+true\s+true",
     "\[Lua\] Loaded zz_test_inventory\.lua",
     "SMOKETEST inventory =\s+0\s+nil\s+nil\s+nil",
+    "SMOKETEST location =\s+nil",
     "SMOKETEST inventory.add off-thread rejected =\s+true",
     "SMOKETEST inventory.add on game thread =\s+false\s+true",
     "\[Lua\] Loaded zz_test_config\.lua",

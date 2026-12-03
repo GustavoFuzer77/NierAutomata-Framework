@@ -169,6 +169,33 @@ void register_all(core::AnchorResolver& r) {
                     .via(Strategy::pattern(POD_SPAWN).rip(13))
                     .via(Strategy::pattern("83 FB 02 77 ? 33 C0 48 8D 15 ? ? ? ? 8D 8F 4A FC FF FF").rip(10));
 
+    // --- Location ---------------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-03): the loading screen (+0x921DA0) shows the name of the place
+    // being loaded: id = +0x7C4870() ("mov eax, [+0x1494A04]; ret", in the save block next to the Pod programs), then
+    // hash = +0x86D150(id, 0, 0) (a 0..0xD2 switch over CORE_MAP_AREA_xxx and other keys). Live diff of the whole .data
+    // while teleporting: Resistance Camp 160 -> Forest Castle 85 -> Resistance Camp 160.
+    // Primary for both: the loading screen "call getter / mov r14d, eax / xor r8d, r8d / xor edx, edx / mov ecx, eax /
+    // call name_hash" (the getter is followed to its global). Fallbacks: a reader "cmp eax, 0x400 / jz / mov ecx,
+    // [location] / sub ecx, 0x8C" and the name function's own range check.
+    constexpr const char* LOADING_LOCATION = "E8 ? ? ? ? 44 8B F0 45 33 C0 33 D2 8B C8 E8";
+    current_location = &r.add("CurrentLocation", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                           .via(Strategy::pattern(LOADING_LOCATION).rip(1).expect(0, "8B 05 ? ? ? ? C3").rip(2))
+                           .via(Strategy::pattern("3D 00 04 00 00 74 ? 8B 0D ? ? ? ? 81 E9 8C 00 00 00").rip(9));
+    location_name_hash = &r.add("LocationNameHash", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                             .via(Strategy::pattern(LOADING_LOCATION).rip(16))
+                             .via(Strategy::pattern("81 F9 D2 00 00 00 0F 87 ? ? ? ? 48 63 C1 4C 8D 0D").add(-0xF));
+
+    // --- UI texts (MCD) ----------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-03): the UI message sets ("core", "hud", "loading"...; list at
+    // +0x1774468, 0x24-byte entries {id, name}) are found by name with +0x125C10(?, name): hashes the name, walks a
+    // global list of resources {.. +0x8 hash, +0x10 loaded MCD file}. Validated live: "core" -> the MCD holding
+    // CORE_MAP_AREA_xxx (see sdk/UiText.hpp). A twin function (+0x124DE0) walks another list, so the body itself is not
+    // unique. Primary: the tail of +0x126E90 (set by id) "xor edx, edx / jmp lookup / lea rdx, [rax+4] / jmp lookup".
+    // Fallback: a widget caller "mov rcx, [rsi+0x490] / mov rax, [rcx] / call [rax+0x40] / mov rdx, rax / call lookup".
+    ui_text_resource = &r.add("UiTextResource", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                           .via(Strategy::pattern("33 D2 E9 ? ? ? ? 48 8D 50 04 E9").rip(3))
+                           .via(Strategy::pattern("48 8B 8E 90 04 00 00 48 8B 01 FF 50 40 48 8B D0 E8").rip(17));
+
     // --- Inventory --------------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-03, static + live check against the item menu): the item
     // list is 456 slots {int32 id (-1 = empty), uint32 flags, int32 count}; the game reaches slot i through

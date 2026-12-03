@@ -23,6 +23,7 @@ inline core::Anchor* player_weapons{};        // int32[2][2] equipped weapon ite
 inline core::Anchor* player_pod_programs{};   // int32[3] program id of Pod A, B, C
 inline core::Anchor* pod_levels{};           // int32[3] upgrade level (1..4) of Pod A, B, C
 inline core::Anchor* pod_skins{};            // int32[3] Pod skin per character (2B, 9S, A2): -1 default, else item id - 950
+inline core::Anchor* current_location{};     // int32 id of the place the player is in (Resistance Camp = 160)
 inline core::Anchor* text_manager{};          // the game's text tables object (passed to text_lookup)
 
 // Functions
@@ -43,7 +44,9 @@ inline core::Anchor* inventory_slot{};    // InventorySlot*(int index 0..455) --
 inline core::Anchor* item_text_table{};   // int(int item_id) -- text table holding the item's name
 inline core::Anchor* item_text_hash{};    // uint32(int item_id) -- hash of the item's name key (CORE_ITEM_NAME_%03d...)
 inline core::Anchor* text_hash{};         // uint32(const char* key) -- CRC32 of the lowercased key, & 0x7FFFFFFF
-inline core::Anchor* text_lookup{};       // const wchar_t*(TextManager*, uint32 hash, int table 0..0x25)
+inline core::Anchor* text_lookup{};
+inline core::Anchor* location_name_hash{}; // uint32(int location_id 0..0xD2, int 0, int 0) -- UI (MCD) text hash of its name
+inline core::Anchor* ui_text_resource{};   // Resource*(void*, const char* set_name) -- UI message set by name ("core"...)       // const wchar_t*(TextManager*, uint32 hash, int table 0..0x25)
 
 // VTables (MSVC RTTI) used to identify object types at runtime
 inline core::Anchor* vtable_pl0000{};

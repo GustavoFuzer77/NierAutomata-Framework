@@ -8,6 +8,7 @@
 #include "core/Addresses.hpp"
 #include "core/Memory.hpp"
 #include "SehCall.hpp"
+#include "UiText.hpp"
 
 #include "GameText.hpp"
 
@@ -75,18 +76,38 @@ std::optional<std::string> get(uint32_t h, int table) {
     return p ? read_wide(static_cast<uintptr_t>(*p)) : std::nullopt;
 }
 
-std::optional<std::string> get(std::string_view key) {
-    const auto h = hash(key);
-    if (!h) {
-        return std::nullopt;
-    }
+std::optional<std::string> get_by_hash(uint32_t h) {
     for (int t = 0; t < TABLE_COUNT; ++t) {
-        if (auto s = get(*h, t)) {
+        if (auto s = get(h, t)) {
             return s;
         }
     }
     return std::nullopt;
 }
+
+std::optional<std::string> get(std::string_view key) {
+    const auto h = hash(key);
+    if (!h) {
+        return std::nullopt;
+    }
+    if (auto s = get_by_hash(*h)) {
+        return s;
+    }
+    return ui_text::get(*h); // UI texts: area names, menu labels...
+}
+
+std::optional<std::string> location_name(int32_t id) {
+    if (id < 0 || id > 0xD2) { // the game's own range check
+        return std::nullopt;
+    }
+    // Same call as the loading screen: (id, 0, 0). 0 = no name for this id. ui_text caches the decoded text.
+    const auto h = call(addresses::location_name_hash, static_cast<uint32_t>(id), 0, 0);
+    if (!h || static_cast<uint32_t>(*h) == 0) {
+        return std::nullopt;
+    }
+    return ui_text::get(static_cast<uint32_t>(*h));
+}
+
 
 std::optional<std::string> pod_program_name(int32_t program_id) {
     return program_id > 0 ? item_name(2000 + program_id) : std::nullopt;

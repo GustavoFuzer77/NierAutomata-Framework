@@ -346,7 +346,8 @@ nier.on_update(<span class="kw">function</span>()
     <div class="uses"><b>Use for:</b> rewards, shops, loot mods, "start with materials" options.</div></div>
 
   <div class="fn any"><div class="sig">nier.text(key) &rarr; string | nil<span class="tag any">ANY</span></div>
-    <div class="what">Any UI text of the game by its key, in the current language. Keys seen so far:
+    <div class="what">Any text of the game by its key, in the current language: the text tables and the UI message set
+    "core" (menus, help texts, area names <code>CORE_MAP_AREA_%03d</code>). Keys seen so far:
     <code>CORE_ITEM_NAME_%03d</code>, <code>CORE_WP_NAME_%04d</code> (weapons), <code>CORE_POD_NAME_%02d</code>
     (01..03 = Pod A..C), <code>CORE_ACT_SKILL_NAME_%02d</code> (Pod programs).</div>
 <pre><code>nier.text(<span class="str">"CORE_POD_NAME_03"</span>)   <span class="com">-- "Pod C"</span></code></pre>
@@ -390,6 +391,33 @@ nier.on_update(<span class="kw">function</span>()
   <div class="fn any"><div class="sig">nier.game.is_loading() &middot; is_paused()<span class="tag any">ANY</span></div>
     <div class="what">Loading screen / pause menu open (the game also pauses when it loses focus).</div>
     <div class="uses"><b>Use for:</b> stopping your logic during loads and pauses.</div></div>
+
+  <div class="fn any"><div class="sig">nier.game.location() &rarr; id, name | nil &middot; location_name(id)<span class="tag any">ANY</span></div>
+    <div class="what">The place the player is in: the id the loading screen uses and its name in the game's language
+    (<code>160, "Resistance Camp"</code>). It changes when a load (fast travel, area transition) brings you to another
+    place. An area has several ids (one per entry point / section); <code>location_name(id)</code> names any id.</div>
+<pre><code><span class="kw">local</span> last
+nier.on_frame(<span class="kw">function</span>()
+    <span class="kw">local</span> id, name = nier.game.location()
+    <span class="kw">if</span> id <span class="kw">and</span> id ~= last <span class="kw">then</span> last = id; nier.log(<span class="str">"entered"</span>, name, id) <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre>
+    <table>
+      <tr><th>Name (English game)</th><th>Location ids</th></tr>
+      <tr><td>???</td><td>20</td></tr>
+      <tr><td>Abandoned Factory</td><td>105, 115, 120, 200, 210</td></tr>
+      <tr><td>Amusement Park</td><td>55, 60, 65, 70, 135</td></tr>
+      <tr><td>City Ruins</td><td>0, 10, 15, 170, 175, 180</td></tr>
+      <tr><td>Copied City</td><td>25</td></tr>
+      <tr><td>Desert Zone</td><td>30, 35, 40, 45, 50, 190</td></tr>
+      <tr><td>Flooded City</td><td>95, 130, 195</td></tr>
+      <tr><td>Forest Castle</td><td>85, 90, 185</td></tr>
+      <tr><td>Forest Zone</td><td>75, 125</td></tr>
+      <tr><td>Pascal&#39;s Village</td><td>165</td></tr>
+      <tr><td>Resistance Camp</td><td>160</td></tr>
+      <tr><td>The Bunker</td><td>155</td></tr>
+      <tr><td>The Tower</td><td>140, 145, 150</td></tr>
+    </table>
+    <div class="uses"><b>Use for:</b> per-area settings (camera, music, difficulty), "entered area" events.</div></div>
 
   <div class="fn game"><div class="sig">nier.game.set_speed(x) &middot; get_speed()<span class="tag game">GAME</span></div>
     <div class="what">Character speed (player and enemies), 1.0 = normal, 0.05..4.0. Not the camera / world.</div>

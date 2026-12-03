@@ -172,4 +172,11 @@ std::optional<bool> is_loading() {
     const auto v = a ? mem::safe_read<int32_t>(*a) : std::nullopt;
     return v ? std::optional{*v == 0} : std::nullopt;
 }
+
+std::optional<int32_t> location() {
+    if (addresses::current_location == nullptr || !addresses::current_location->ok()) {
+        return std::nullopt;
+    }
+    return mem::safe_read<int32_t>(*addresses::current_location->get());
+}
 } // namespace nierfw::sdk::game
