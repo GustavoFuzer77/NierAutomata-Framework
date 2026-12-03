@@ -314,7 +314,9 @@ nier.on_update(<span class="kw">function</span>()
 <section id="camera">
   <h2>Camera</h2>
   <p class="lead">Applied after the game computes the camera, only in normal gameplay (paused in menus, loading,
-  cutscenes and special camera modes). Cleared on script reload. The mouse / stick keep rotating the camera.</p>
+  cutscenes and special camera modes). Cleared on script reload. The mouse / stick keep rotating the camera.
+  The game's own rotation is always kept: move the camera with focus + offset (orbit a point), not by placing it
+  yourself, because the game drifts its camera toward the rendered one.</p>
 
   <div class="fn any"><div class="sig">nier.camera.get() &rarr; { position, target, distance, desired_distance, pitch, yaw, mode } | nil<span class="tag any">ANY</span></div>
     <div class="what">What the game computed this frame.</div>
@@ -330,7 +332,8 @@ nier.on_update(<span class="kw">function</span>()
     the offset applies on top).</div>
 <pre><code><span class="kw">local</span> t = nier.player.get_target()
 <span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_focus(t:get_position()) <span class="kw">end</span>   <span class="com">-- look at the locked enemy</span></code></pre>
-    <div class="uses"><b>Use for:</b> drone / spectator cameras, kill cam, boss intros, photo mode, following an NPC.</div></div>
+    <div class="uses"><b>Use for:</b> drone / spectator cameras, kill cam, boss intros, following an NPC.
+    For a fixed distance see the recipe <a href="#recipes">Camera orbiting a point at a fixed distance</a>.</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.status()<span class="tag any">ANY</span></div>
     <div class="what">"active", "paused: &lt;reason&gt;", "idle", "overridden by the Camera tab" or "unavailable".</div></div>
@@ -447,6 +450,17 @@ nier.on_damage(<span class="kw">function</span>(victim, attacker, amount, hp)
 nier.on_update(<span class="kw">function</span>()
     <span class="kw">if</span> until_t > <span class="num">0</span> <span class="kw">and</span> nier.time() > until_t <span class="kw">then</span> nier.camera.clear_focus(); until_t = <span class="num">0</span> <span class="kw">end</span>
 <span class="kw">end</span>)</code></pre></div>
+
+  <div class="fn"><div class="sig">Camera orbiting a point at a fixed distance (used by Pod Pilot)</div>
+<pre><code><span class="com">-- the game changes its distance in combat; rescale the offset every frame to cancel it</span>
+nier.on_frame(<span class="kw">function</span>()
+    <span class="kw">local</span> cam, pod = nier.camera.get(), nier.pod.get()
+    <span class="kw">if not</span> cam <span class="kw">or not</span> pod <span class="kw">or</span> cam.distance &lt; <span class="num">0.1</span> <span class="kw">then return end</span>
+    nier.camera.set_focus(pod.position.x, pod.position.y, pod.position.z)
+    nier.camera.set_offset(<span class="num">4.5</span> / cam.distance, <span class="num">0</span>, <span class="num">0.5</span>)   <span class="com">-- 4.5 m away, 0.5 m higher</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses">Two mods setting the offset at the same time fight over it: the last one each frame wins
+    (scripts run in alphabetical order).</div></div>
 
   <div class="fn"><div class="sig">Challenge: no evading</div>
 <pre><code><span class="com">-- the evade button does nothing; everything else still works through remapping</span>
