@@ -1,7 +1,9 @@
 // nierfw-tests: unit tests for game-independent code. Exit code 0 = all passed.
 
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
@@ -11,6 +13,7 @@
 #include "core/ScriptFunctionTable.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptSignature.hpp"
+#include "sdk/Skeleton.hpp"
 
 namespace {
 int g_failed = 0;
@@ -131,6 +134,50 @@ void test_script_signature() {
     check(!sig(".?AV?$PuidClassCall2@VPl0000@@P81@EAAXQ@Z@detail@hap@@"), "sig: unknown type code rejected");
 }
 
+// Bone-id map in the game's 3-level layout: ids 0x000..0x00F, 0x012, 0xC21 (see sdk/Skeleton.hpp).
+void test_skeleton_lookup() {
+    using namespace nierfw::sdk::skeleton;
+    std::vector<uint16_t> map(96, MAP_NONE);
+    map[0x0] = 16;       // ids 0x0XX -> level 2 at 16
+    map[0xC] = 32;       // ids 0xCXX -> level 2 at 32
+    map[16 + 0] = 48;    // ids 0x00X -> level 3 at 48
+    map[16 + 1] = 64;    // ids 0x01X -> level 3 at 64
+    map[32 + 2] = 80;    // ids 0xC2X -> level 3 at 80
+    for (int i = 0; i < 48; ++i) {
+        map[48 + i] = INDEX_NONE;
+    }
+    for (uint16_t i = 0; i < 16; ++i) {
+        map[48 + i] = i;  // 0x000..0x00F -> 0..15
+    }
+    map[64 + 2] = 16;     // 0x012 -> 16
+    map[80 + 1] = 17;     // 0xC21 -> 17
+    map[80 + 3] = 99;     // 0xC23 -> out of range
+    const auto read = [&](uint32_t i) -> std::optional<uint16_t> {
+        return i < map.size() ? std::optional<uint16_t>{map[i]} : std::nullopt;
+    };
+
+    check(lookup(read, 0x000, 18) == 0u, "bone lookup id 0");
+    check(lookup(read, 0x00F, 18) == 15u, "bone lookup id 0xF");
+    check(lookup(read, 0x012, 18) == 16u, "bone lookup second level-2 slot");
+    check(lookup(read, 0xC21, 18) == 17u, "bone lookup high id");
+    check(!lookup(read, 0x011, 18), "bone lookup empty level-3 entry");
+    check(!lookup(read, 0x100, 18), "bone lookup empty level-1 entry");
+    check(!lookup(read, 0xC31, 18), "bone lookup empty level-2 entry");
+    check(!lookup(read, 0xC23, 18), "bone lookup index >= count");
+    check(!lookup(read, 0x1000, 18), "bone lookup id above 0xFFF");
+    check(!lookup(read, 0x012, 16), "bone lookup respects count");
+
+    const auto all = walk(read, 18);
+    check(all.size() == 18, "bone walk finds every bone");
+    check(all.size() == 18 && all.front().id == 0 && all[16].id == 0x012 && all.back().id == 0xC21 && all.back().index == 17,
+          "bone walk sorted by id with indices");
+    bool same = true;
+    for (const auto& b : all) {
+        same = same && lookup(read, b.id, 18) == b.index;
+    }
+    check(same, "bone walk agrees with lookup");
+}
+
 int main() {
     spdlog::set_default_logger(std::make_shared<spdlog::logger>("tests", std::make_shared<spdlog::sinks::null_sink_mt>()));
 
@@ -139,6 +186,7 @@ int main() {
     test_safe_read();
     test_event_bus();
     test_script_signature();
+    test_skeleton_lookup();
 
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;

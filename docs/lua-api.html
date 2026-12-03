@@ -293,6 +293,44 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
     (<code>Pl0000.setPosResetHap</code>: velocity and previous position are reset, so nothing pulls them back). Other
     entities get a direct position write, which is <b>experimental</b>: the game may move them back.</div>
     <div class="uses"><b>Use for:</b> teleports, "pull enemies", fly mods.</div></div>
+
+  <div class="fn any"><div class="sig">e:get_bones() &rarr; {id, ...} &middot; e:get_bone_position(id) &rarr; x, y, z &middot; e:get_bone(id) &rarr; table | nil<span class="tag any">ANY</span></div>
+    <div class="what">The skeleton of any character, enemy or NPC. A bone is named by the <b>id the game uses</b>
+    (0x000..0xFFF, sparse; the game has no bone names, so list them with <code>get_bones()</code> and look at where
+    they are). <code>get_bone_position</code> is the cheap per-frame call (world space). <code>get_bone</code> returns
+    <code>{id, index, parent, position, axis_x, axis_y, axis_z, local_position, rotation, scale}</code>:
+    <code>parent</code> = parent bone id (nil = attached to the model root), <code>axis_*</code> = the bone's world
+    orientation, <code>rotation</code> = local Euler angles in radians (what the animation sets).
+    Read-only for now. Values are read while the game animates, so they are at most one frame old.</div>
+    <pre><code><span class="kw">local</span> p = nier.get_player_entity()
+<span class="kw">for</span> _, id <span class="kw">in</span> ipairs(p:get_bones()) <span class="kw">do</span>
+    <span class="kw">local</span> b = p:get_bone(id)
+    nier.log(string.format(<span class="str">"bone 0x%03X parent %s y=%.2f"</span>, id, tostring(b.parent), b.position.y))
+<span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> first-person / head camera, attaching effects or text to a hand, aiming from a
+    weapon bone, pose inspection for photo mode.</div>
+    <p>Main bones, identified on A2 by their place in the hierarchy and their height (standing, metres above the
+    feet). Which side is left or right is not confirmed yet. Other characters may use other ids: check with
+    <code>get_bones()</code>.</p>
+    <table>
+      <tr><th>Id</th><th>Bone</th><th>Height</th></tr>
+      <tr><td><code>0x000</code></td><td>hips (root of the body)</td><td>1.01</td></tr>
+      <tr><td><code>0x001</code> .. <code>0x004</code></td><td>waist, spine (bottom to top)</td><td>1.01 .. 1.40</td></tr>
+      <tr><td><code>0x005</code></td><td>neck</td><td>1.48</td></tr>
+      <tr><td><code>0xB00</code></td><td>head</td><td>1.51</td></tr>
+      <tr><td><code>0xB01</code>, <code>0xB02</code></td><td>eyes (one per side, slightly in front of the head)</td><td>1.53</td></tr>
+      <tr><td><code>0x006</code> .. <code>0x009</code></td><td>arm, side 1: shoulder, upper arm, forearm, hand</td><td>1.36 .. 0.92</td></tr>
+      <tr><td><code>0x00A</code> .. <code>0x00D</code></td><td>arm, side 2: shoulder, upper arm, forearm, hand</td><td>1.35 .. 0.92</td></tr>
+      <tr><td><code>0x100</code> .. <code>0x112</code></td><td>fingers of hand <code>0x009</code> (thumb 3 bones, others 4)</td><td></td></tr>
+      <tr><td><code>0x200</code> .. <code>0x212</code></td><td>fingers of hand <code>0x00D</code></td><td></td></tr>
+      <tr><td><code>0x00E</code></td><td>pelvis (parent of both legs)</td><td>1.01</td></tr>
+      <tr><td><code>0x00F</code> .. <code>0x012</code></td><td>leg, side 1: thigh, knee, ankle, toes</td><td>0.94 .. 0.04</td></tr>
+      <tr><td><code>0x013</code> .. <code>0x016</code></td><td>leg, side 2: thigh, knee, ankle, toes</td><td>0.94 .. 0.04</td></tr>
+      <tr><td><code>0xC00</code> .. <code>0xC2A</code></td><td>hair strands (children of the neck)</td><td></td></tr>
+      <tr><td><code>0xCA0</code> .., <code>0xCD0</code> ..</td><td>skirt / cloth chains (children of the waist)</td><td></td></tr>
+      <tr><td><code>0xA00</code> .. <code>0xA50</code></td><td>helper bones on the limbs (probably twist / deformation)</td><td></td></tr>
+      <tr><td><code>0xFFE</code>, <code>0xFFF</code></td><td>model origin (on the ground) and body root</td><td>0 / 1.02</td></tr>
+    </table></div>
 </section>
 
 <section id="pod">

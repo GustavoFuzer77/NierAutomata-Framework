@@ -10,6 +10,7 @@
 #include "sdk/Player.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptCatalog.hpp"
+#include "sdk/Skeleton.hpp"
 
 #include "EntityBindings.hpp"
 #include "LuaUtil.hpp"
@@ -60,6 +61,19 @@ sdk::script::Value to_value(const sol::object& o) {
     }
     default: return std::monostate{};
     }
+}
+
+// cModel address of the entity's behavior (bones live there), nullopt if gone / not a model.
+std::optional<uintptr_t> model_of(const LuaEntity& e) {
+    const auto model = sdk::behavior_as<sdk::Model>(e.handle);
+    return model ? std::optional<uintptr_t>{model->address()} : std::nullopt;
+}
+
+uint32_t bone_id_arg(std::string_view what, int64_t id) {
+    if (id < 0 || id > sdk::skeleton::MAX_ID) {
+        throw sol::error{std::format("{}: bone id must be 0..0xFFF (see entity:get_bones())", what)};
+    }
+    return static_cast<uint32_t>(id);
 }
 
 sol::object from_value(const sdk::script::Value& v, sol::state_view lua) {
@@ -141,6 +155,56 @@ void bind_entities(sol::state& lua, sol::table nier) {
             require_finite("entity:set_position", x, y, z);
             const auto r = resolve(e);
             return r && r->behavior && sdk::set_model_position(*r->behavior, sdk::Vector3f{x, y, z});
+        },
+
+        // Bone ids of the entity's skeleton, sorted (empty table if it has none). Any thread.
+        "get_bones", [](const LuaEntity& e, sol::this_state ts) {
+            sol::state_view lua{ts};
+            const auto model = model_of(e);
+            const auto ids = model ? sdk::skeleton::bone_ids(*model) : std::vector<uint32_t>{};
+            auto t = lua.create_table(static_cast<int>(ids.size()), 0);
+            for (size_t i = 0; i < ids.size(); ++i) {
+                t[i + 1] = ids[i];
+            }
+            return t;
+        },
+
+        // World position of a bone: x, y, z (or nil if the entity/bone does not exist). Any thread; cheap enough
+        // for every frame.
+        "get_bone_position", [](const LuaEntity& e, int64_t id) -> std::tuple<sol::optional<float>, sol::optional<float>, sol::optional<float>> {
+            const auto bone = bone_id_arg("entity:get_bone_position", id);
+            const auto model = model_of(e);
+            const auto p = model ? sdk::skeleton::bone_position(*model, bone) : std::nullopt;
+            if (!p) {
+                return {sol::nullopt, sol::nullopt, sol::nullopt};
+            }
+            return {p->x, p->y, p->z};
+        },
+
+        // Full bone info (or nil): {id, index, parent (id, nil = model root), position, axis_x/axis_y/axis_z (world
+        // orientation; length = the bone's scale), local_position, rotation (local Euler angles, radians), scale}. Any thread.
+        "get_bone", [](const LuaEntity& e, int64_t id, sol::this_state ts) -> sol::object {
+            sol::state_view lua{ts};
+            const auto bone_id = bone_id_arg("entity:get_bone", id);
+            const auto model = model_of(e);
+            const auto b = model ? sdk::skeleton::get_bone(*model, bone_id) : std::nullopt;
+            if (!b) {
+                return sol::make_object(lua, sol::lua_nil);
+            }
+            auto t = lua.create_table();
+            t["id"] = b->id;
+            t["index"] = b->index;
+            if (b->parent_id) {
+                t["parent"] = *b->parent_id;
+            }
+            t["position"] = vec3_table(lua, b->world[3]);
+            t["axis_x"] = vec3_table(lua, b->world[0]);
+            t["axis_y"] = vec3_table(lua, b->world[1]);
+            t["axis_z"] = vec3_table(lua, b->world[2]);
+            t["local_position"] = vec3_table(lua, b->local_position);
+            t["rotation"] = vec3_table(lua, b->rotation);
+            t["scale"] = vec3_table(lua, b->scale);
+            return t;
         },
 
         // Raw BehaviorAppBase::health field read (any thread).

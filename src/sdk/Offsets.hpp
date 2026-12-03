@@ -17,7 +17,30 @@ namespace cModel {
 inline constexpr uint32_t position = 0x50;   // Vector4f. Validated on 0x6AC89519: read + write (fly.lua)
 inline constexpr uint32_t facing = 0x94;     // float, yaw (radians)
 inline constexpr uint32_t tick_count = 0x9C; // float
+// NierFramework reversing (build 0x6AC89519, 2026-12-03): skeleton, see sdk/Skeleton.hpp for the lookup code.
+// +0x41CB40 passes model+0x550 (skeleton object: bones at +0x10, count at +0x18) to the skeleton update +0x193290.
+// Live (A2): 144 bones, map and array on the heap.
+inline constexpr uint32_t skeleton = 0x550;
+inline constexpr uint32_t bone_map = 0x558;   // uint16_t* (3-level id -> index table)
+inline constexpr uint32_t bones = 0x560;      // Bone* (= skeleton + 0x10)
+inline constexpr uint32_t bone_count = 0x568; // int32 (= skeleton + 0x18)
 } // namespace cModel
+
+// One bone of cModel::bones. NierFramework reversing (build 0x6AC89519, 2026-12-03): stride from the lookup code
+// (imul 0xB0); fields from the skeleton update +0x193290 (Euler +0x80 -> quaternion +0x50 via +0x264C70, then the
+// world matrix) and live reads on A2 (world position next to cModel::position, parent of the first bone = model+0x10).
+namespace Bone {
+inline constexpr uint32_t size = 0xB0;
+inline constexpr uint32_t world = 0x00;          // 4x4 float, rows x/y/z axis + position, world space
+inline constexpr uint32_t world_position = 0x30; // Vector4f (row 3 of world)
+inline constexpr uint32_t local_position = 0x40; // Vector4f, relative to the parent
+inline constexpr uint32_t quaternion = 0x50;     // Vector4f, rebuilt from rotation every update
+inline constexpr uint32_t scale = 0x60;          // Vector4f
+inline constexpr uint32_t rotation = 0x80;       // Vector4f, local Euler angles (radians); the animation writes it
+inline constexpr uint32_t flags = 0x98;          // uint16. TODO(reversing): meaning (tested against masks by +0x1933C4)
+inline constexpr uint32_t parent = 0xA0;         // Bone* or the model root (model+0x10)
+inline constexpr uint32_t index = 0xA8;          // int32, own index in the array
+} // namespace Bone
 
 namespace cObj {
 // FROM AutomataMP (não validado na build atual): regenny/Obj.hpp
