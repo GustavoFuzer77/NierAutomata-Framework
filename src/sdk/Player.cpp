@@ -3,7 +3,11 @@
 
 #include <algorithm>
 
+#include <atomic>
+
 #include "core/Addresses.hpp"
+#include "core/GameThread.hpp"
+#include "ScriptCatalog.hpp"
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
 #include "Offsets.hpp"
@@ -117,13 +121,59 @@ Character Player::character() const {
     switch ((*id >> 8) & 0xFF) {
     case 0x01:
         return Character::A2; // validated live (0x10100)
-    // TODO(reversing): 0x100xx = 2B and 0x102xx = 9S follow the pattern but are not validated live yet.
+    // 2B / 9S: from code, not seen live yet. +0x4B125F picks the animation set by model id: 0x10100 -> "pl0100",
+    // 0x10200 -> "pl0200", anything else -> "pl0000"; so the id is 0x10000 + the pl number (pl0000 = 2B,
+    // pl0200 = 9S). 9S also has a variant 0x10203, tested together with 0x10200 all over the code.
     case 0x00:
         return Character::TwoB;
     case 0x02:
         return Character::NineS;
     default:
         return Character::Unknown;
+    }
+}
+
+std::optional<float> Player::invincible_frames() const {
+    return mem::safe_read<float>(m_behavior + offsets::Pl0000::invincible_timer);
+}
+
+bool Player::set_invincible_frames(float frames) const {
+    return core::game_thread::is_game_thread() && mem::safe_write(m_behavior + offsets::Pl0000::invincible_timer, std::max(frames, 0.0f));
+}
+
+std::optional<bool> Player::flashlight() const {
+    const auto v = mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::flashlight);
+    return v ? std::optional<bool>{*v > 0} : std::nullopt;
+}
+
+bool Player::set_flashlight(bool on) const {
+    const auto cat = script::catalog();
+    const auto* fn = cat ? script::find_function(*cat, on ? "Pl0000.onFlashLight" : "Pl0000.offFlashLight") : nullptr;
+    return fn != nullptr && script::call(*fn, m_behavior, {}).error.empty(); // checks game thread + class, SEH-guarded
+}
+
+namespace {
+std::atomic_bool g_god_mode{false};
+// Kept above this many frames (2 s at 60 Hz): the game tick can be slower than the render frame rate.
+constexpr float GOD_MODE_FRAMES = 120.0f;
+} // namespace
+
+void set_god_mode(bool on) {
+    g_god_mode = on;
+}
+
+bool god_mode() {
+    return g_god_mode;
+}
+
+void tick_god_mode() {
+    if (!g_god_mode || !core::game_thread::is_game_thread()) {
+        return;
+    }
+    if (const auto player = Player::get()) {
+        if (const auto t = player->invincible_frames(); t && *t < GOD_MODE_FRAMES) {
+            player->set_invincible_frames(GOD_MODE_FRAMES);
+        }
     }
 }
 

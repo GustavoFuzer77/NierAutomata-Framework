@@ -44,6 +44,13 @@ public:
     // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max.
     bool set_hp(int32_t hp) const;
 
+    // Invincibility: the game's own timer (frames, counts down; > 0 = no damage). Any thread to read.
+    std::optional<float> invincible_frames() const;
+    bool set_invincible_frames(float frames) const; // game thread only
+
+    // Flashlight. Game thread only to change: calls the game's Pl0000.onFlashLight / offFlashLight.
+    std::optional<bool> flashlight() const;
+    bool set_flashlight(bool on) const;
 
 private:
     Player(Entity entity, uintptr_t behavior)
@@ -87,5 +94,11 @@ std::optional<PodPrograms> pod_programs();
 bool set_pod_program(int pod, int32_t program_id);              // pod: 0 = A, 1 = B, 2 = C
 bool set_weapon(int set, int slot, int32_t weapon_id);          // set 0/1, slot 0 = light / 1 = heavy, -1 = empty
 bool is_known_weapon(int32_t weapon_id);
+
+// God mode: while on, the player's invincibility timer is kept topped up every game tick (tick_god_mode, called from
+// the game thread by the framework). Any thread can toggle it; it survives character changes and loads.
+void set_god_mode(bool on);
+bool god_mode();
+void tick_god_mode();
 inline constexpr int32_t MAX_POD_PROGRAM = 24;
 } // namespace nierfw::sdk

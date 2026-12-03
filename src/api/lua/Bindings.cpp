@@ -181,6 +181,13 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             }
             t["pod_programs"] = programs;
         }
+        if (const auto v = player->flashlight()) {
+            t["flashlight"] = *v;
+        }
+        if (const auto v = player->invincible_frames()) {
+            t["invincible"] = *v > 0.0f;
+        }
+        t["god_mode"] = sdk::god_mode();
         return t;
     };
 
@@ -234,6 +241,25 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             throw sol::error{std::format("nier.player.set_weapon: unknown weapon id {}", weapon)};
         }
         return {sdk::set_weapon(set - 1, slot_index, weapon), false};
+    };
+    // God mode (same switch as the Player tab): any thread. Keeps the game's invincibility timer topped up.
+    player_tbl["set_god_mode"] = [](bool on) { sdk::set_god_mode(on); };
+    player_tbl["god_mode"] = [] { return sdk::god_mode(); };
+    // Invincible for `seconds` (the game's own timer, counts down; 0 ends it). Game thread only.
+    player_tbl["set_invincible"] = [](float seconds) -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_invincible must be called on the game thread (inside nier.on_update)"};
+        }
+        const auto player = sdk::Player::get();
+        return player && player->set_invincible_frames(seconds * 60.0f);
+    };
+    // Flashlight on/off through the game's own functions. Game thread only.
+    player_tbl["set_flashlight"] = [](bool on) -> bool {
+        if (!core::game_thread::is_game_thread()) {
+            throw sol::error{"nier.player.set_flashlight must be called on the game thread (inside nier.on_update)"};
+        }
+        const auto player = sdk::Player::get();
+        return player && player->set_flashlight(on);
     };
     nier["player"] = player_tbl;
 

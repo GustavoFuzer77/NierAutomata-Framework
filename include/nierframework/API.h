@@ -37,7 +37,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 1
+#define NIERFW_API_VERSION_MINOR 2
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -132,6 +132,13 @@ typedef struct NierFWFunctions {
     bool (*player_set_weapon)(int32_t set, int32_t slot, int32_t weapon_id); /* game thread; set 0/1, slot 0 light/1 heavy,
                                                                                  known weapon id or -1; shows up after
                                                                                  the next pause / menu close */
+
+    /* --- Player (API 1.2; check size before using) --- */
+    void (*player_set_god_mode)(bool on);    /* any thread; same switch as the Player tab */
+    bool (*player_get_god_mode)(void);
+    bool (*player_set_invincible)(float seconds); /* game thread; the game's own invincibility timer, 0 ends it */
+    bool (*player_set_flashlight)(bool on);  /* game thread; calls the game's onFlashLight / offFlashLight */
+    int32_t (*player_get_flashlight)(void);  /* any thread; 1 on, 0 off, -1 no player */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

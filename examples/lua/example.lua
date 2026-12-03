@@ -22,6 +22,10 @@
 --   nier.player.set_weapon(set, slot, id|nil) game thread; set 1/2, slot "light"/"heavy", known weapon id or nil (empty);
 --                                             returns written, applied (applied is always false for now: the new
 --                                             weapon shows up at the next pause / menu close)
+--   nier.player.set_invincible(seconds)       game thread; the game's own invincibility timer (0 ends it)
+--   nier.player.set_flashlight(on)            game thread; through the game's onFlashLight / offFlashLight
+--   nier.player.set_god_mode(on), nier.player.god_mode()   any thread; the Player tab "God mode" switch
+--                                  (get_player() also has flashlight, invincible, god_mode)
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
 --                                   18 evade, 20 heavy attack; other values not mapped yet)
 --   nier.get_player_entity()       Entity or nil

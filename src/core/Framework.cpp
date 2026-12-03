@@ -18,6 +18,7 @@
 #include "api/plugin/PluginLoader.hpp"
 #include "loader/D3D11Hook.hpp"
 #include "loader/Dinput8Proxy.hpp"
+#include "sdk/Player.hpp"
 #include "ui/Renderer.hpp"
 
 #include "Framework.hpp"
@@ -94,6 +95,7 @@ void Framework::late_init() {
 
     // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
     core::game_thread::install_hooks();
+    core::EventBus::get().on_update([] { sdk::tick_god_mode(); }); // Player tab "God mode"
 
     // Experimental camera hook (Camera tab).
     core::camera::install_hook();

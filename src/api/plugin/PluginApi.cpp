@@ -302,6 +302,30 @@ bool api_player_set_weapon(int32_t set, int32_t slot, int32_t weapon_id) {
     return core::game_thread::is_game_thread() && sdk::set_weapon(set, slot, weapon_id);
 }
 
+void api_player_set_god_mode(bool on) {
+    sdk::set_god_mode(on);
+}
+
+bool api_player_get_god_mode() {
+    return sdk::god_mode();
+}
+
+bool api_player_set_invincible(float seconds) {
+    const auto player = sdk::Player::get();
+    return player && player->set_invincible_frames(seconds * 60.0f); // checks the game thread
+}
+
+bool api_player_set_flashlight(bool on) {
+    const auto player = sdk::Player::get();
+    return player && player->set_flashlight(on); // checks the game thread
+}
+
+int32_t api_player_get_flashlight() {
+    const auto player = sdk::Player::get();
+    const auto on = player ? player->flashlight() : std::nullopt;
+    return on ? (*on ? 1 : 0) : -1;
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -330,6 +354,11 @@ const NierFWFunctions g_functions{
     .player_set_money = &api_player_set_money,
     .player_set_pod_program = &api_player_set_pod_program,
     .player_set_weapon = &api_player_set_weapon,
+    .player_set_god_mode = &api_player_set_god_mode,
+    .player_get_god_mode = &api_player_get_god_mode,
+    .player_set_invincible = &api_player_set_invincible,
+    .player_set_flashlight = &api_player_set_flashlight,
+    .player_get_flashlight = &api_player_get_flashlight,
 };
 } // namespace
 

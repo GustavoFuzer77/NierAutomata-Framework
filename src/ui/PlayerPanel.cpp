@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 
+#include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
@@ -121,6 +122,25 @@ void draw_player_panel() {
         ImGui::TextDisabled("-");
     }
 
+    row("Cheats");
+    bool god = sdk::god_mode();
+    if (ImGui::Checkbox("God mode", &god)) {
+        sdk::set_god_mode(god);
+    }
+
+    row("Flashlight");
+    const auto light = player->flashlight();
+    bool light_on = light.value_or(false);
+    ImGui::BeginDisabled(!light.has_value());
+    if (ImGui::Checkbox("On##flashlight", &light_on)) {
+        core::game_thread::run_on_game_thread([light_on] {
+            if (const auto p = sdk::Player::get()) {
+                p->set_flashlight(light_on);
+            }
+        });
+    }
+    ImGui::EndDisabled();
+
     row("Position");
     if (const auto pos = player->position()) {
         ImGui::Text("%.2f, %.2f, %.2f", pos->x, pos->y, pos->z);
@@ -147,7 +167,7 @@ void draw_player_panel() {
     }
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Lua: nier.get_player(), nier.player.set_hp / set_money. C: get_player_info.");
+    ImGui::TextDisabled("Lua: nier.get_player(), nier.player.*. C: get_player_info, player_*.");
 
     if (ImGui::CollapsingHeader("Advanced: raw fields")) {
         if (const auto handle = player->entity().handle(); handle) {

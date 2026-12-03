@@ -63,11 +63,18 @@ inline constexpr uint32_t weapon_set = 0x107DC;                 // int32
 inline constexpr uint32_t pod_index = 0x10820;                  // uint32
 // NierFramework reversing (2026-12-02): +1 on every Pod switch (live: 4 -> 5 after one switch).
 inline constexpr uint32_t pod_switch_count = 0x16CBC;           // int32
+// NierFramework reversing (build 0x6AC89519, 2026-12-02): invincibility timer, float, in 60 Hz frames. The player
+// update (+0x42C7BF) subtracts the frame time while it is > 0; Pl0000.setEventMuteki (+0x4ECB50) writes 300.0
+// (5 s), the respawn code raises it to 60/30. Validated live: 3600.0 written -> no damage taken from enemies.
+inline constexpr uint32_t invincible_timer = 0x10364;           // float
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle
 inline constexpr uint32_t run_speed_type = 0x16488;             // uint32 (ERunSpeedType)
-inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool
+inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool. Live: 1 on A2 (meaning unclear: TODO(reversing))
+// Confirmed by code (2026-12-02): Pl0000.setGoggleOff (+0x4EE2E0) writes 0 here. No "on" script function found.
 inline constexpr uint32_t wearing_mask = 0x16CEC;               // bool
-inline constexpr uint32_t flashlight = 0x174B0;                 // bool
+// Confirmed by code (2026-12-02): Pl0000.onFlashLight (+0x4A2CF0) only acts while this is <= 0, offFlashLight
+// (+0x4A2240) only while > 0. Live: 0 with the light off.
+inline constexpr uint32_t flashlight = 0x174B0;                 // int32 (> 0 = on)
 } // namespace Pl0000
 
 // cCameraGame: global object (addresses::camera_game). NierFramework reversing, build 0x6AC89519
