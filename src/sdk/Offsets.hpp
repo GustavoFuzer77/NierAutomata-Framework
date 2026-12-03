@@ -24,6 +24,9 @@ namespace cObj {
 inline constexpr uint32_t obj_flags = 0x598;   // uint32
 inline constexpr uint32_t model_index = 0x5B8; // uint32 (EModel). Live: A2 = 0x10100 (also with an alternative outfit);
                                                // Pl0000.changePlayer (+0x476320) tests 0x10200 / 0x10203 on it
+// NierFramework reversing (2026-12-03): bit 0 = shown/active. Behavior.onTrans (+0x20E1B0) sets it, offTrans (+0x20E270)
+// clears it. Live: cleared by Pl0000.startPodMoveMode (character invisible), onTrans made it visible again.
+inline constexpr uint32_t flags_5c0 = 0x5C0;   // uint32
 inline constexpr uint32_t entity = 0x610;      // Entity* back-pointer (self-checked at runtime)
 } // namespace cObj
 
@@ -39,7 +42,12 @@ inline constexpr uint32_t health_max = 0x85C;    // int32
 namespace Pl0000 {
 // FROM AutomataMP (não validado na build atual): regenny/Pl0000.hpp + regenny/CharacterController.hpp
 inline constexpr uint32_t controller = 0xCA0;                   // CharacterController (embedded)
+// held_flags/pressed_flags validated on 0x6AC89519 (2026-12-03, live recording, one button at a time): bits 0x1 light
+// attack, 0x2 heavy attack, 0x4 jump, 0x80 evade, 0x40 Pod fire, 0x10 Pod program. pressed_flags only has the bit on
+// the frame it went down (lock-on 0x400 and 0x100 were seen pressed-only: TODO(reversing) confirm which buttons).
+// Rebuilt from the pad every frame by addresses::controller_update.
 inline constexpr uint32_t held_flags = controller + 0x738;      // uint32
+inline constexpr uint32_t pressed_flags = controller + 0x73C;   // uint32
 inline constexpr uint32_t buttons = controller + 0x770;         // uint32[8]
 inline constexpr uint32_t speed = controller + 0x794;           // float
 inline constexpr uint32_t controller_facing = controller + 0x79C; // float
@@ -61,6 +69,13 @@ inline constexpr uint32_t weapon_set = 0x107DC;                 // int32
 // Active Pod: 0 = Pod A, 1 = Pod B, 2 = Pod C. Validated live on 0x6AC89519 (2026-12-02): A = 0 and C = 2 seen
 // while switching; B = 1 by the order of the PlayerPodPrograms array (not seen live yet).
 inline constexpr uint32_t pod_index = 0x10820;                  // uint32
+// NierFramework reversing (2026-12-03): entity handles of Pod A, B, C (behavior class BehaviorFunnel). Live: three
+// valid handles, the one at pod_index is the Pod on screen.
+inline constexpr uint32_t pod_handles = 0x10810;                // uint32[3]
+// NierFramework reversing (2026-12-03): 1 while the game's "Pod move mode" is on. Pl0000.startPodMoveMode (+0x4F9120)
+// requests action 0xC5 and sets it, endPodMoveMode (+0x4891E0) clears it. Live: the player then steers the Pod (WASD,
+// fire works) and the character is hidden (cObj::flags_5c0 bit 0 cleared, not restored by endPodMoveMode).
+inline constexpr uint32_t pod_move_mode = 0x16F08;              // int32
 // NierFramework reversing (2026-12-02): +1 on every Pod switch (live: 4 -> 5 after one switch).
 inline constexpr uint32_t pod_switch_count = 0x16CBC;           // int32
 // NierFramework reversing (build 0x6AC89519, 2026-12-02): invincibility timer, float, in 60 Hz frames. The player
@@ -91,6 +106,12 @@ inline constexpr uint32_t wearing_mask = 0x16CEC;               // bool
 // (+0x4A2240) only while > 0. Live: 0 with the light off.
 inline constexpr uint32_t flashlight = 0x174B0;                 // int32 (> 0 = on)
 } // namespace Pl0000
+
+// BehaviorFunnel: the Pod. NierFramework reversing, build 0x6AC89519 (2026-12-03, live recording while holding fire).
+namespace BehaviorFunnel {
+inline constexpr uint32_t fire_state = 0x3BD0; // int32. Live: 2 idle, 4 while the fire button is held
+inline constexpr uint32_t shot_active = 0x17E8; // int32. Live: 1 while a shot is going out, 0 between bursts
+} // namespace BehaviorFunnel
 
 // cCameraGame: global object (addresses::camera_game). NierFramework reversing, build 0x6AC89519
 // (2026-12-01): static analysis of the update / input->angles methods + live memory recording.

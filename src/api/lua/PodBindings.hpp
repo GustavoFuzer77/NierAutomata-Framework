@@ -1,0 +1,9 @@
+#pragma once
+
+#include <sol/sol.hpp>
+
+namespace nierfw::lua {
+// Registers nier.pod (get / get_entity / set_control / control / fire / firing / set_position / clear_position /
+// position_overridden / status). set_control is game-thread only, the rest any thread.
+void bind_pod(sol::state& lua, sol::table nier);
+} // namespace nierfw::lua

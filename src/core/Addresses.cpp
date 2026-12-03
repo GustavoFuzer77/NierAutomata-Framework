@@ -177,6 +177,26 @@ void register_all(core::AnchorResolver& r) {
                                .via(Strategy::pattern("29 BB 68 06 01 00 8B 83 68 06 01 00 79 0C"))
                                .via(Strategy::pattern("8B 05 ? ? ? ? 41 8B F0 8B FA 48 8B D9 0F BA E0 0E").disasm(40, "29 BB 68 06 01 00"));
 
+    // --- Character controller update ------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, live CE write breakpoints 2026-12-03): rebuilds the button words of the
+    // character controller embedded in Pl0000 (+0xCA0; held +0x738, pressed +0x73C) from the pad every frame. Live: held
+    // bit 0x40 (Pod fire) forced from outside every frame made the Pod fire by itself.
+    // Primary: its prologue, which zeroes the button words. Fallback: its call in the player update, followed by the call
+    // that consumes the buttons and a `cmp [..], 5`.
+    controller_update = &r.add("ControllerUpdate", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                             .via(Strategy::pattern("48 89 5C 24 08 57 48 83 EC 60 33 C0 0F 29 74 24 50 48 89 81 38 07 00 00 33 FF"))
+                             .via(Strategy::pattern("48 8B CB E8 ? ? ? ? 48 8B D6 48 8B CB E8 ? ? ? ? 83 3D ? ? ? ? 05").rip(4));
+
+    // --- Pod movement ---------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, live CE write breakpoints 2026-12-03): void(BehaviorFunnel* pod), the
+    // Pod's per-frame movement. Both writes of the Pod position (+0x50) seen live are inside it (`pos += velocity` via
+    // the vector-add helper at +0x596F45 and +0x59731F; function bounds from .pdata). Its only caller (the Pod update)
+    // then calls vtable slot 1 to rebuild the transform from the position.
+    // Primary: its prologue. Fallback: the call site in the Pod update ("call / mov rax,[rbx] / call [rax+8]" ...).
+    pod_move = &r.add("PodMove", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                    .via(Strategy::pattern("40 55 53 56 48 8D AC 24 30 FD FF FF 48 81 EC D0 03 00 00 48 8B 05 ? ? ? ? 48 33 C4 48 89 85 10 02 00 00 48 8B D9 48 8D 91 80 0C 00 00"))
+                    .via(Strategy::pattern("48 8B CB E8 ? ? ? ? 48 8B 03 48 8B CB FF 50 08 48 8B CB E8 ? ? ? ? 48 8B CB E8 ? ? ? ? 48 8B CB E8 ? ? ? ? F3 0F 10 83 28 18 00 00").rip(4));
+
     // --- Pod programs -------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02): int32 programs[3] = program of Pod A, B, C.
     // Live: changing Pod C's program (Scanner -> Laser) changed only +8 (24 -> 1). The code that gives Pod B

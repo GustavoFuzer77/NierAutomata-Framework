@@ -105,6 +105,11 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   stats `character`/`model_id`/`hp`/`hp_max`/`level`/`max_level`/`exp`/`money`, `weapon_set` + `weapons[set].light/heavy` item ids, `pod` + `pod_programs.A/B/C`), `nier.player.set_hp/set_money/set_pod_program/set_weapon/set_invincible(seconds)/set_flashlight` (game thread; a weapon shows up at the next pause: calling the PlayerCreateWeapons anchor directly crashed the game), `nier.player.set_god_mode/god_mode` (any thread; same switch as the Player tab, kept by an on_update tick; get_player also has `flashlight`/`invincible`/`god_mode`), `nier.player.get_target()` (locked-on Entity; get_player has `lock_on`/`target`), `nier.on_damage(fn(victim, attacker|nil, amount, hp))` (src/core/DamageHooks: mid hooks EnemyDamage/PlayerDamage/PlayerDamageDirect/PlayerDamageBerserk; the game applies damage on WORKER threads, so events are queued and delivered on the game thread; attacker = hit info +0x68 for enemies, Pl0000+0x103A0 for player hits, nil for berserk drain / direct damage), `entity:set_hp` (any character; the player's real hp is Pl0000+0x10668, +0x858 is a per-frame copy), `nier.get_player_entity()`, `nier.get_entities([class])`,
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder).
+- `nier.pod` (src/sdk/Pod, src/core/PodHooks): `get([pod])` (A/B/C, nil = active: entity, position, firing), `get_entity`,
+  `set_control(on)` (game thread: the game's Pod move mode, player steers the Pod with the movement keys, character hidden;
+  off = endPodMoveMode + Behavior.onTrans, which shows it again), `control()`, `fire(on)`/`firing()` (virtual fire button
+  OR-ed in after the ControllerUpdate anchor; attack/jump/evade bits alone did nothing, they need the press buffer),
+  `set_position(x,y,z)`/`clear_position()` (written right after the PodMove anchor, no jitter), `status()`.
 - `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera

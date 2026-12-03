@@ -20,6 +20,15 @@ nier.on_update(function()
         -- Combat: no player -> no target; on_damage registers (no events without the game).
         nier.on_damage(function() end)
         nier.log("SMOKETEST combat =", nier.player.get_target(), type(nier.on_damage))
+        -- Pod: no player -> no Pod / no control mode; fire and the position override are plain switches.
+        nier.pod.fire(true)
+        local firing = nier.pod.firing()
+        nier.pod.fire(false)
+        nier.pod.set_position(1, 2, 3)
+        local overridden = nier.pod.position_overridden()
+        nier.pod.clear_position()
+        nier.log("SMOKETEST pod =", nier.pod.get(), nier.pod.get_entity("B"), nier.pod.control(), nier.pod.set_control(true),
+            firing, nier.pod.firing(), overridden, nier.pod.position_overridden(), not pcall(nier.pod.get, "D"))
         -- No player -> false; god mode is just a switch (any thread).
         nier.player.set_god_mode(true)
         local god_on = nier.player.god_mode()

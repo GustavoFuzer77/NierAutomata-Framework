@@ -10,6 +10,7 @@
 #include "Bindings.hpp"
 #include "EntityBindings.hpp"
 #include "core/CameraHook.hpp"
+#include "core/PodHooks.hpp"
 #include "core/EventBus.hpp"
 #include "core/GameThread.hpp"
 #include "core/Paths.hpp"
@@ -116,6 +117,8 @@ void ScriptRunner::subscribe_events() {
 
 void ScriptRunner::unload_all() {
     core::camera::clear_script_offset(); // a reloaded script must set it again
+    core::pod::release_all();
+    core::pod::clear_position();
     g_rt.reset(); // destroys callbacks before the state that owns them (member order)
     m_scripts.clear();
 }

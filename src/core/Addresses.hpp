@@ -33,6 +33,8 @@ inline core::Anchor* enemy_damage{};  // mid-hook site: `sub [rdi+0x858], ebx` (
 inline core::Anchor* player_damage{}; // mid-hook site: `sub [rbx+0x10668], edi` (rbx victim, edi damage), hits
 inline core::Anchor* player_damage_berserk{}; // `sub [rbx+0x10668], ecx`: A2 berserk drain (rbx player, ecx amount)
 inline core::Anchor* player_damage_direct{}; // same instruction in the direct-damage function (+0x4FE150)
+inline core::Anchor* controller_update{}; // void(CharacterController* this) -- Pl0000+0xCA0, rebuilds the button words
+inline core::Anchor* pod_move{};          // void(BehaviorFunnel* pod) -- per-frame Pod movement (writes its position)
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
 
 // VTables (MSVC RTTI) used to identify object types at runtime

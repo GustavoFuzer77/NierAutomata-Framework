@@ -13,6 +13,7 @@
 #include "CameraBindings.hpp"
 #include "EntityBindings.hpp"
 #include "GameBindings.hpp"
+#include "PodBindings.hpp"
 
 #include "Bindings.hpp"
 
@@ -274,6 +275,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         return player && player->set_flashlight(on);
     };
     nier["player"] = player_tbl;
+    bind_pod(lua, nier);
 
     // Route the stock print to the framework log.
     lua["print"] = [](sol::variadic_args args, sol::this_state ts) { spdlog::info("[Lua:{}] {}", script_tag(), join_args(args, ts)); };
