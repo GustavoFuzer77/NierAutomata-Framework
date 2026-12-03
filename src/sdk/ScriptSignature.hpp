@@ -23,6 +23,7 @@ enum class Type {
     Float,
     Double,
     Enum,  // passed as int32
+    Vec4Ref, // const Hw::cVec4& (argument only): passed as a pointer to 4 floats x, y, z, w
     Other, // classes, references, pointers...: not callable from Lua
 };
 
@@ -39,7 +40,7 @@ struct Signature {
     bool is_const{};
 
     // True when the return type and every argument are plain values we can pass in registers
-    // (bool/int/float/enum, at most 4 arguments besides `this`).
+    // (bool/int/float/enum, const Hw::cVec4& arguments, at most 4 arguments besides `this`).
     bool callable() const;
     // "int BehaviorAppBase.getHp() const" for name = "BehaviorAppBase.getHp".
     std::string format(std::string_view name) const;

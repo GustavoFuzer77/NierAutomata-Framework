@@ -176,7 +176,9 @@ private:
                 return std::nullopt;
             }
             const auto q = (cv == 'B' || cv == 'D') ? "const " : "";
-            return Param{Type::Other, std::format("{}{}{}", q, t->text, c == 'A' ? "&" : "*")};
+            auto text = std::format("{}{}{}", q, t->text, c == 'A' ? "&" : "*");
+            // const Hw::cVec4& (the game's 16-byte vector): callable, Lua passes {x, y, z[, w]}.
+            return Param{text == "const Hw::cVec4&" ? Type::Vec4Ref : Type::Other, std::move(text)};
         }
         default: return std::nullopt;
         }
@@ -197,6 +199,7 @@ bool is_value(Type t, bool ret) {
     case Type::UInt64:
     case Type::Float:
     case Type::Enum: return true;
+    case Type::Vec4Ref: return !ret;
     case Type::Void: return ret;
     default: return false;
     }

@@ -122,7 +122,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 - Script functions (src/sdk/ScriptCatalog, ScriptSignature): every node of the game's script-function list is a
   `hap::detail::PuidClassCall2<Owner, MemberFn>` whose RTTI name encodes the C++ signature; names come from
   CRC-matching "Class.function" strings in .rdata (869/869 on build 0x6AC89519). `nier.script.list/get`, the
-  Functions tab, and `e:call(name, ...)` (generic SEH-guarded call, int/float/bool/enum, <= 4 args, entity-owned
+  Functions tab, and `e:call(name, ...)` (generic SEH-guarded call, int/float/bool/enum and `const Hw::cVec4&` = Lua table {x, y, z[, w]}, <= 4 args, entity-owned
   classes only; hap::/app:: "system" owners need objects we can't locate yet).
 - `Entity` usertype holds only a handle and re-resolves on every call (destroyed -> nil). Game-thread-only
   methods (`get_hp`, `get_hp_max`, `call`, `set_position`) raise a Lua error elsewhere.

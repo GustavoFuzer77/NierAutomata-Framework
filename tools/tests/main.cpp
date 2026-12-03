@@ -114,6 +114,9 @@ void test_script_signature() {
 
     auto f = sig(".?AV?$PuidClassCall2@VPl0000@@P81@EAAXAEBVcVec4@Hw@@0@Z@detail@hap@@");
     check(f && f->args.size() == 2 && f->args[1].text == "const Hw::cVec4&", "sig: argument back-reference");
+    check(f && f->args[0].type == Type::Vec4Ref && f->args[1].type == Type::Vec4Ref && f->callable(), "sig: const cVec4& args callable");
+    auto f2 = sig(".?AV?$PuidClassCall2@VPl0000@@P81@EAAXPEAVcVec4@Hw@@@Z@detail@hap@@");
+    check(f2 && f2->args.size() == 1 && f2->args[0].type == Type::Other && !f2->callable(), "sig: non-const cVec4* not callable");
 
     auto g = sig(".?AV?$PuidClassCall2@VMiscState@hap@@P812@EBA?B_NH@Z@detail@hap@@");
     check(g && g->ret.type == Type::Bool && g->ret.text == "const bool" && g->callable(), "sig: const bool return");

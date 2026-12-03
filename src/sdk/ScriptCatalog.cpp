@@ -229,8 +229,20 @@ CallResult call(const Function& fn, uintptr_t self, std::span<const Value> args)
     }
 
     uint64_t regs[MAX_ARGS]{};
+    alignas(16) Vec4 vectors[MAX_ARGS]{}; // storage for const Hw::cVec4& arguments, alive during the call
     unsigned float_mask = 0;
     for (size_t i = 0; i < args.size(); ++i) {
+        if (fn.sig.args[i].type == Type::Vec4Ref) {
+            const auto* v = std::get_if<Vec4>(&args[i]);
+            if (v == nullptr || !std::isfinite(v->x) || !std::isfinite(v->y) || !std::isfinite(v->z) || !std::isfinite(v->w)) {
+                r.error = std::format("{}: argument {} must be a vector {{x, y, z[, w]}} of finite numbers ({})", fn.name, i + 1,
+                    fn.display());
+                return r;
+            }
+            vectors[i] = *v;
+            regs[i] = reinterpret_cast<uint64_t>(&vectors[i]);
+            continue;
+        }
         std::string err{};
         const auto v = to_register(args[i], fn.sig.args[i].type, err, i);
         if (!v) {

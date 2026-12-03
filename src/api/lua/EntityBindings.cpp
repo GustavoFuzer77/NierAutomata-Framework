@@ -1,3 +1,4 @@
+#include <limits>
 #include <format>
 
 #include "core/GameThread.hpp"
@@ -47,6 +48,20 @@ sdk::script::Value to_value(const sol::object& o) {
             return o.as<int64_t>();
         }
         return o.as<double>();
+    case sol::type::table: {
+        // {x, y, z[, w]} or {x = .., y = .., z = ..[, w = ..]} -> const Hw::cVec4& (w defaults to 1)
+        const auto t = o.as<sol::table>();
+        const auto get = [&](const char* key, int index, float fallback) {
+            const sol::object v = t[key];
+            const sol::object v2 = t[index];
+            if (v.get_type() == sol::type::number) {
+                return v.as<float>();
+            }
+            return v2.get_type() == sol::type::number ? v2.as<float>() : fallback;
+        };
+        const float nan = std::numeric_limits<float>::quiet_NaN(); // missing x/y/z -> rejected by the call
+        return sdk::script::Vec4{get("x", 1, nan), get("y", 2, nan), get("z", 3, nan), get("w", 4, 1.0f)};
+    }
     default: return std::monostate{};
     }
 }

@@ -29,6 +29,7 @@ const char* type_name(sdk::script::Type t) {
     case Type::Enum: return "integer";
     case Type::Float:
     case Type::Double: return "number";
+    case Type::Vec4Ref: return "vector";
     default: return "unsupported";
     }
 }

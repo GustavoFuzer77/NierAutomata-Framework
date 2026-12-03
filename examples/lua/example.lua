@@ -77,7 +77,9 @@
 --   nier.script.get(name)          one description or nil. Browse them in the Functions tab.
 --   e:call(name, ...)              call one on an entity (game thread): e:call("Pl0000.setCamReset"),
 --                                  e:call("BehaviorAppBase.requestAnimSpdRate", 1.5). Arguments and return
---                                  values: integer / number / boolean, checked against the real signature.
+--                                  values: integer / number / boolean, checked against the real signature;
+--                                  a vector argument (const Hw::cVec4&) is a table {x, y, z[, w]}, e.g.
+--                                  e:call("Pl0000.setRunTarget", {x, y, z}).
 --
 -- Entity (holds only a handle; methods return nil once the entity is gone):
 --   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")

@@ -41,7 +41,10 @@ using Catalog = std::vector<Function>;
 std::shared_ptr<const Catalog> catalog();
 const Function* find_function(const Catalog& c, std::string_view name);
 
-using Value = std::variant<std::monostate, bool, int64_t, double>; // monostate = void
+struct Vec4 {
+    float x{}, y{}, z{}, w{1.0f};
+};
+using Value = std::variant<std::monostate, bool, int64_t, double, Vec4>; // monostate = void
 
 struct CallResult {
     std::optional<Value> value;
