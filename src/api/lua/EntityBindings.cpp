@@ -5,12 +5,14 @@
 #include "core/Memory.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
+#include "sdk/Objects.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptCatalog.hpp"
 
 #include "EntityBindings.hpp"
+#include "LuaUtil.hpp"
 
 namespace nierfw::lua {
 namespace {
@@ -31,12 +33,6 @@ std::optional<Resolved> resolve(const LuaEntity& e) {
 
 bool is_a(const Resolved& r, std::string_view cls) {
     return r.info != nullptr && sdk::rtti::derives_from(*r.info, cls);
-}
-
-void require_game_thread(const char* what) {
-    if (!core::game_thread::is_game_thread()) {
-        throw sol::error{std::format("{} must be called on the game thread (inside nier.on_update / entity events)", what)};
-    }
 }
 
 // Lua value -> script argument (numbers keep integer-ness so int parameters reject 1.5).
@@ -86,20 +82,14 @@ sol::object call_script(const LuaEntity& e, const std::string& name, const std::
     sol::state_view lua{ts};
     require_game_thread("entity:call");
 
-    const auto cat = sdk::script::catalog();
-    const auto* fn = cat ? sdk::script::find_function(*cat, name) : nullptr;
-    if (fn == nullptr) {
-        throw sol::error{std::format("entity:call: unknown script function '{}' (see nier.script.list())", name)};
-    }
-
     const auto r = resolve(e);
     if (!r || !r->behavior) {
         return sol::make_object(lua, sol::lua_nil);
     }
 
-    const auto res = sdk::script::call(*fn, *r->behavior, args);
+    const auto res = sdk::script::call_by_name(name, *r->behavior, args);
     if (!res.value) {
-        throw sol::error{"entity:call: " + res.error};
+        throw sol::error{"entity:call: " + res.error + " (see nier.script.list())"};
     }
     return from_value(*res.value, lua);
 }
@@ -130,11 +120,8 @@ void bind_entities(sol::state& lua, sol::table nier) {
 
         // x, y, z (or nil)
         "get_position", [](const LuaEntity& e) -> std::tuple<sol::optional<float>, sol::optional<float>, sol::optional<float>> {
-            const auto r = resolve(e);
-            if (!r || !r->behavior || !is_a(*r, "cModel")) {
-                return {sol::nullopt, sol::nullopt, sol::nullopt};
-            }
-            const auto p = mem::safe_read<sdk::Vector4f>(*r->behavior + sdk::offsets::cModel::position);
+            const auto model = sdk::behavior_as<sdk::Model>(e.handle);
+            const auto p = model ? model->position() : std::nullopt;
             if (!p) {
                 return {sol::nullopt, sol::nullopt, sol::nullopt};
             }
@@ -142,11 +129,8 @@ void bind_entities(sol::state& lua, sol::table nier) {
         },
 
         "get_facing", [](const LuaEntity& e) -> sol::optional<float> {
-            const auto r = resolve(e);
-            if (!r || !r->behavior || !is_a(*r, "cModel")) {
-                return sol::nullopt;
-            }
-            const auto f = mem::safe_read<float>(*r->behavior + sdk::offsets::cModel::facing);
+            const auto model = sdk::behavior_as<sdk::Model>(e.handle);
+            const auto f = model ? model->facing() : std::nullopt;
             return f ? sol::optional<float>{*f} : sol::nullopt;
         },
 

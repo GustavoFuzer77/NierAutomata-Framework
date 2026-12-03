@@ -6,6 +6,7 @@
 #include "sdk/ScriptCatalog.hpp"
 
 #include "GameBindings.hpp"
+#include "LuaUtil.hpp"
 
 namespace nierfw::lua {
 namespace {
@@ -73,9 +74,7 @@ void bind_game(sol::state& lua, sol::table nier) {
     };
     // nier.game.set_speed(0.5) -- game thread only (nier.on_update); range [0.05, 4.0]. Stays until changed.
     game["set_speed"] = [](float value) {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.game.set_speed must be called on the game thread (nier.on_update)"};
-        }
+        require_game_thread("nier.game.set_speed");
         if (!(value >= sdk::game::MIN_SPEED && value <= sdk::game::MAX_SPEED)) {
             throw sol::error{std::format("nier.game.set_speed: value must be between {} and {}", sdk::game::MIN_SPEED, sdk::game::MAX_SPEED)};
         }

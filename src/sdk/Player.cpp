@@ -148,9 +148,8 @@ std::optional<bool> Player::flashlight() const {
 }
 
 bool Player::set_flashlight(bool on) const {
-    const auto cat = script::catalog();
-    const auto* fn = cat ? script::find_function(*cat, on ? "Pl0000.onFlashLight" : "Pl0000.offFlashLight") : nullptr;
-    return fn != nullptr && script::call(*fn, m_behavior, {}).error.empty(); // checks game thread + class, SEH-guarded
+    // Checks game thread + class, SEH-guarded.
+    return script::call_by_name(on ? "Pl0000.onFlashLight" : "Pl0000.offFlashLight", m_behavior).error.empty();
 }
 
 namespace {

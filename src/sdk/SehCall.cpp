@@ -58,40 +58,4 @@ bool call_generic(uintptr_t fn, uintptr_t self, const uint64_t* args, unsigned f
     const auto f = (float_ret ? g_float_invokers : g_int_invokers)[float_mask & 0xFu];
     return guarded(f, fn, self, args, out);
 }
-
-bool call_i32(uintptr_t fn, uintptr_t self, int32_t* out) noexcept {
-    __try {
-        *out = reinterpret_cast<int32_t (*)(uintptr_t)>(fn)(self);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
-bool call_f32(uintptr_t fn, uintptr_t self, float* out) noexcept {
-    __try {
-        *out = reinterpret_cast<float (*)(uintptr_t)>(fn)(self);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
-bool call_void(uintptr_t fn, uintptr_t self) noexcept {
-    __try {
-        reinterpret_cast<void (*)(uintptr_t)>(fn)(self);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
-bool call_void_i32(uintptr_t fn, uintptr_t self, int32_t arg) noexcept {
-    __try {
-        reinterpret_cast<void (*)(uintptr_t, int32_t)>(fn)(self, arg);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
 } // namespace nierfw::sdk::seh

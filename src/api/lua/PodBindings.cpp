@@ -6,6 +6,7 @@
 #include "sdk/Pod.hpp"
 
 #include "EntityBindings.hpp"
+#include "LuaUtil.hpp"
 #include "PodBindings.hpp"
 
 namespace nierfw::lua {
@@ -66,7 +67,7 @@ void bind_pod(sol::state& lua, sol::table nier) {
         t["pod"] = POD_NAMES[p->index];
         t["active"] = active && active->index == p->index;
         t["entity"] = LuaEntity{p->handle};
-        t["position"] = lua.create_table_with("x", p->position.x, "y", p->position.y, "z", p->position.z);
+        t["position"] = vec3_table(lua, p->position);
         t["firing"] = p->firing;
         return t;
     };
@@ -78,9 +79,7 @@ void bind_pod(sol::state& lua, sol::table nier) {
     // The game's Pod move mode: the player steers the active Pod and the character is hidden; off shows it again.
     // Game thread only (nier.on_update). Returns false if there is no player or the game call failed.
     pod["set_control"] = [](bool on) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.pod.set_control must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.pod.set_control");
         return sdk::set_pod_control(on);
     };
     // true/false (nil without a player). Any thread.
@@ -92,9 +91,7 @@ void bind_pod(sol::state& lua, sol::table nier) {
     pod["fire"] = [](bool on) { core::pod::hold(core::pod::BUTTON_POD_FIRE, on); };
     // Keeps the active Pod at a world position (applied right after the game moves it, every frame) until cleared.
     pod["set_position"] = [](float x, float y, float z) {
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
-            throw sol::error{"nier.pod.set_position: coordinates must be finite numbers"};
-        }
+        require_finite("nier.pod.set_position", x, y, z);
         core::pod::set_position(x, y, z);
     };
     pod["clear_position"] = [] { core::pod::clear_position(); };

@@ -72,4 +72,8 @@ public:
     static constexpr std::string_view CLASS = "EmBase";
     using BehaviorAppBase::BehaviorAppBase;
 };
+
+// Behavior of the entity with this handle as a T (Model, Pl0000...), nullopt if the entity is gone or its behavior does
+// not derive from T::CLASS.
+template <typename T> std::optional<T> behavior_as(uint32_t handle);
 } // namespace nierfw::sdk

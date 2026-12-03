@@ -13,6 +13,7 @@
 #include "CameraBindings.hpp"
 #include "EntityBindings.hpp"
 #include "GameBindings.hpp"
+#include "LuaUtil.hpp"
 #include "PodBindings.hpp"
 
 #include "Bindings.hpp"
@@ -116,7 +117,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         auto t = lua.create_table();
         t["name"] = player->entity().name().value_or("");
         t["handle"] = player->entity().handle().value_or(0);
-        t["position"] = lua.create_table_with("x", pos->x, "y", pos->y, "z", pos->z);
+        t["position"] = vec3_table(lua, *pos);
         t["facing"] = *facing;
 
         // Action state of the player (what it is doing now: idle, moving, attacking...). See
@@ -202,24 +203,18 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     auto player_tbl = lua.create_table();
     // Sets the player's HP (clamped to 0..hp_max). Returns false if there is no player.
     player_tbl["set_hp"] = [](int32_t hp) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_hp must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_hp");
         const auto player = sdk::Player::get();
         return player && player->set_hp(hp);
     };
     // Sets the money (G); negative values become 0. Returns false if the money anchor failed.
     player_tbl["set_money"] = [](int32_t value) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_money must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_money");
         return sdk::set_money(value);
     };
     // Pod program: pod = "A"/"B"/"C", id 0 (none) .. 24. Applies immediately. Raises on bad arguments.
     player_tbl["set_pod_program"] = [](const std::string& pod, int32_t id) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_pod_program must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_pod_program");
         const int index = pod == "A" ? 0 : pod == "B" ? 1 : pod == "C" ? 2 : -1;
         if (index < 0) {
             throw sol::error{"nier.player.set_pod_program: pod must be \"A\", \"B\" or \"C\""};
@@ -233,9 +228,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     // applied is always false for now (the weapons change at the next pause / menu close; see sdk::set_weapon).
     // Raises on bad arguments or unknown weapon ids (they could crash the game).
     player_tbl["set_weapon"] = [](int set, const std::string& slot, sol::optional<int32_t> id) -> std::tuple<bool, bool> {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_weapon must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_weapon");
         if (set != 1 && set != 2) {
             throw sol::error{"nier.player.set_weapon: set must be 1 or 2"};
         }
@@ -260,17 +253,13 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     player_tbl["god_mode"] = [] { return sdk::god_mode(); };
     // Invincible for `seconds` (the game's own timer, counts down; 0 ends it). Game thread only.
     player_tbl["set_invincible"] = [](float seconds) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_invincible must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_invincible");
         const auto player = sdk::Player::get();
         return player && player->set_invincible_frames(seconds * 60.0f);
     };
     // Flashlight on/off through the game's own functions. Game thread only.
     player_tbl["set_flashlight"] = [](bool on) -> bool {
-        if (!core::game_thread::is_game_thread()) {
-            throw sol::error{"nier.player.set_flashlight must be called on the game thread (inside nier.on_update)"};
-        }
+        require_game_thread("nier.player.set_flashlight");
         const auto player = sdk::Player::get();
         return player && player->set_flashlight(on);
     };

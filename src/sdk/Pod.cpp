@@ -49,9 +49,7 @@ std::optional<PodInfo> active_pod() {
 namespace {
 // Calls a void() script function on the player's behavior (checks game thread + class, SEH-guarded).
 bool call_on_player(const Player& player, const char* name) {
-    const auto cat = script::catalog();
-    const auto* fn = cat ? script::find_function(*cat, name) : nullptr;
-    return fn != nullptr && script::call(*fn, player.behavior(), {}).error.empty();
+    return script::call_by_name(name, player.behavior()).error.empty();
 }
 } // namespace
 

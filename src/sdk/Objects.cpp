@@ -2,6 +2,7 @@
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
 #include "core/Memory.hpp"
+#include "EntityList.hpp"
 #include "Offsets.hpp"
 #include "Rtti.hpp"
 
@@ -40,4 +41,14 @@ std::optional<float> Pl0000::speed() const {
 std::optional<uint32_t> Pl0000::buddy_handle() const {
     return mem::safe_read<uint32_t>(m_address + offsets::Pl0000::buddy_handle);
 }
+
+template <typename T> std::optional<T> behavior_as(uint32_t handle) {
+    const auto entity = EntityList::get_by_handle(handle);
+    return entity ? Model::cast_behavior<T>(*entity) : std::nullopt;
+}
+template std::optional<Model> behavior_as<Model>(uint32_t);
+template std::optional<Obj> behavior_as<Obj>(uint32_t);
+template std::optional<BehaviorAppBase> behavior_as<BehaviorAppBase>(uint32_t);
+template std::optional<Pl0000> behavior_as<Pl0000>(uint32_t);
+template std::optional<EmBase> behavior_as<EmBase>(uint32_t);
 } // namespace nierfw::sdk

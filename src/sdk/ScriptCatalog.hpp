@@ -54,4 +54,11 @@ struct CallResult {
 // Calls `fn` on `self` (an entity's behavior). Checks: game thread, signature callable, argument count
 // and types, `self` RTTI derives from the owner class. SEH-guarded.
 CallResult call(const Function& fn, uintptr_t self, std::span<const Value> args);
+
+// Same as call(), looking the function up by name ("Pl0000.onFlashLight"). Error if the catalog is not built yet or the
+// name is unknown. The one entry point for calling a game function from framework code.
+CallResult call_by_name(std::string_view name, uintptr_t self, std::span<const Value> args = {});
+
+// call_by_name for functions returning an integer (int/uint/enum/bool): the value, or nullopt on any error.
+std::optional<int64_t> call_int(std::string_view name, uintptr_t self, std::span<const Value> args = {});
 } // namespace nierfw::sdk::script

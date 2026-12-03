@@ -39,15 +39,11 @@ std::atomic<Source> g_source{Source::None};
 
 bool read_vec(uintptr_t address, sdk::Vector3f& out) {
     const auto v = mem::safe_read<sdk::Vector3f>(address);
-    if (!v || !std::isfinite(v->x) || !std::isfinite(v->y) || !std::isfinite(v->z)) {
+    if (!v || !sdk::is_finite(*v)) {
         return false;
     }
     out = *v;
     return true;
-}
-
-void write_vec(uintptr_t address, const sdk::Vector3f& v) {
-    mem::safe_copy(reinterpret_cast<void*>(address), &v, sizeof(v));
 }
 
 bool same(const sdk::Vector3f& a, const sdk::Vector3f& b) {
@@ -87,10 +83,10 @@ void restore_pair(uintptr_t self, Pair& p) {
         return;
     }
     if (same(pos, p.state.written_pos)) {
-        write_vec(self + p.pos_off, p.state.game_pos);
+        mem::safe_write(self + p.pos_off, p.state.game_pos);
     }
     if (same(tgt, p.state.written_tgt)) {
-        write_vec(self + p.tgt_off, p.state.game_tgt);
+        mem::safe_write(self + p.tgt_off, p.state.game_tgt);
     }
 }
 
@@ -128,8 +124,8 @@ void apply_pair(uintptr_t self, Pair& p, const Offset& e, const sdk::Vector3f* f
     };
     const sdk::Vector3f new_tgt = e.shift_target ? sdk::Vector3f{tgt.x + shift.x, tgt.y + shift.y, tgt.z + shift.z} : tgt;
 
-    write_vec(self + p.pos_off, new_pos);
-    write_vec(self + p.tgt_off, new_tgt);
+    mem::safe_write(self + p.pos_off, new_pos);
+    mem::safe_write(self + p.tgt_off, new_tgt);
 
     p.state.written_pos = new_pos;
     p.state.written_tgt = new_tgt;

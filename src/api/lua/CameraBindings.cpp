@@ -8,6 +8,7 @@
 #include "sdk/Offsets.hpp"
 
 #include "CameraBindings.hpp"
+#include "LuaUtil.hpp"
 
 namespace nierfw::lua {
 namespace {
@@ -43,8 +44,8 @@ void bind_camera(sol::state& lua, sol::table nier) {
         }
 
         auto t = lua.create_table();
-        t["position"] = lua.create_table_with("x", pos->x, "y", pos->y, "z", pos->z);
-        t["target"] = lua.create_table_with("x", tgt->x, "y", tgt->y, "z", tgt->z);
+        t["position"] = vec3_table(lua, *pos);
+        t["target"] = vec3_table(lua, *tgt);
         t["distance"] = *distance;
         t["desired_distance"] = *desired;
         t["pitch"] = *pitch;
@@ -69,9 +70,7 @@ void bind_camera(sol::state& lua, sol::table nier) {
     // nier.camera.set_focus(x, y, z): the camera orbits this world point instead of the character (the game's rotation
     // and distance are kept; set_offset still applies on top). Same gameplay-only rules as the offset.
     camera["set_focus"] = [](float x, float y, float z) {
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
-            throw sol::error{"nier.camera.set_focus: coordinates must be finite numbers"};
-        }
+        require_finite("nier.camera.set_focus", x, y, z);
         core::camera::set_script_focus(x, y, z);
     };
     camera["clear_focus"] = [] { core::camera::clear_script_focus(); };

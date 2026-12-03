@@ -17,7 +17,8 @@
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 #include "sdk/Rtti.hpp"
-#include "sdk/ScriptFunctions.hpp"
+#include "sdk/Objects.hpp"
+#include "sdk/ScriptCatalog.hpp"
 #include "ui/Renderer.hpp"
 
 #include "SehInvoke.hpp"
@@ -216,12 +217,9 @@ bool api_entity_is_a(uint32_t handle, const char* cls) {
 }
 
 bool api_entity_get_position(uint32_t handle, NierFWVec3* out) {
-    const auto behavior = behavior_of(handle);
-    if (out == nullptr || !behavior || !behavior_is_a(*behavior, "cModel")) {
-        return false;
-    }
-    const auto p = mem::safe_read<sdk::Vector4f>(*behavior + sdk::offsets::cModel::position);
-    if (!p) {
+    const auto model = sdk::behavior_as<sdk::Model>(handle);
+    const auto p = model ? model->position() : std::nullopt;
+    if (out == nullptr || !p) {
         return false;
     }
     *out = NierFWVec3{p->x, p->y, p->z};
@@ -229,12 +227,9 @@ bool api_entity_get_position(uint32_t handle, NierFWVec3* out) {
 }
 
 bool api_entity_get_facing(uint32_t handle, float* out) {
-    const auto behavior = behavior_of(handle);
-    if (out == nullptr || !behavior || !behavior_is_a(*behavior, "cModel")) {
-        return false;
-    }
-    const auto f = mem::safe_read<float>(*behavior + sdk::offsets::cModel::facing);
-    if (!f) {
+    const auto model = sdk::behavior_as<sdk::Model>(handle);
+    const auto f = model ? model->facing() : std::nullopt;
+    if (out == nullptr || !f) {
         return false;
     }
     *out = *f;
@@ -246,16 +241,16 @@ bool api_entity_get_hp(uint32_t handle, int32_t* hp, int32_t* hp_max) {
     if (!behavior) {
         return false;
     }
-    const auto a = sdk::script::call_i32("BehaviorAppBase.getHp", *behavior); // checks game thread + class
-    const auto b = sdk::script::call_i32("BehaviorAppBase.getHpMax", *behavior);
-    if (!a.value || !b.value) {
+    const auto a = sdk::script::call_int("BehaviorAppBase.getHp", *behavior); // checks game thread + class
+    const auto b = sdk::script::call_int("BehaviorAppBase.getHpMax", *behavior);
+    if (!a || !b) {
         return false;
     }
     if (hp != nullptr) {
-        *hp = *a.value;
+        *hp = static_cast<int32_t>(*a);
     }
     if (hp_max != nullptr) {
-        *hp_max = *b.value;
+        *hp_max = static_cast<int32_t>(*b);
     }
     return true;
 }

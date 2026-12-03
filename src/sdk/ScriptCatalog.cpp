@@ -264,4 +264,30 @@ CallResult call(const Function& fn, uintptr_t self, std::span<const Value> args)
     r.value = from_register(out, fn.sig.ret.type);
     return r;
 }
+
+CallResult call_by_name(std::string_view name, uintptr_t self, std::span<const Value> args) {
+    const auto cat = catalog();
+    if (!cat) {
+        return CallResult{std::nullopt, "script-function table not available yet"};
+    }
+    const auto* fn = find_function(*cat, name);
+    if (fn == nullptr) {
+        return CallResult{std::nullopt, std::format("unknown script function '{}'", name)};
+    }
+    return call(*fn, self, args);
+}
+
+std::optional<int64_t> call_int(std::string_view name, uintptr_t self, std::span<const Value> args) {
+    const auto r = call_by_name(name, self, args);
+    if (!r.value) {
+        return std::nullopt;
+    }
+    if (const auto* i = std::get_if<int64_t>(&*r.value)) {
+        return *i;
+    }
+    if (const auto* b = std::get_if<bool>(&*r.value)) {
+        return *b ? 1 : 0;
+    }
+    return std::nullopt;
+}
 } // namespace nierfw::sdk::script
