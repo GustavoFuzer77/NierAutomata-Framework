@@ -28,8 +28,8 @@
 --                                  (get_player() also has flashlight, invincible, god_mode, lock_on, target)
 --   nier.player.get_target()       Entity the player has locked on, or nil (any thread)
 --   nier.on_damage(fn(victim, attacker, amount, hp))   game thread (queued; the game applies damage on worker threads).
---                                  victim/attacker are Entity (attacker nil if unknown: always nil when the player is
---                                  hit, for now); hp = victim hp right after the hit
+--                                  victim/attacker are Entity (attacker nil when there is none: A2's berserk drain,
+--                                  other non-hit damage); hp = victim hp right after the hit
 --   entity:set_hp(hp)              game thread; any character (enemies too), clamped to 0..hp_max
 --   Enemies: nier.get_entities("EmBase"); their hp: entity:get_hp() / get_hp_max() (game thread) or get_health_field()
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,

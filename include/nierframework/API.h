@@ -92,7 +92,7 @@ typedef void (*NierFWEntityCallback)(uint32_t handle, void* user);
 /* API 1.3: damage applied to a character (enemy or player). */
 typedef struct NierFWDamageEvent {
     uint32_t victim;   /* entity handle */
-    uint32_t attacker; /* entity handle, 0 = unknown (always 0 for damage taken by the player for now) */
+    uint32_t attacker; /* entity handle, 0 = none/unknown (A2 berserk drain, non-hit damage) */
     int32_t amount;    /* hp removed (> 0) */
     int32_t hp;        /* victim hp right after the hit */
 } NierFWDamageEvent;

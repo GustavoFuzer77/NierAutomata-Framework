@@ -168,6 +168,11 @@ void register_all(core::AnchorResolver& r) {
     // Player, direct damage: void(Pl0000* this, int damage, int) (+0x4FE150, called from 3 places, not a hit) does the
     // same `sub [rbx+0x10668], edi`. Seen only in the code so far (no live hit recorded on it).
     // Fallback: its prologue (debug-flag tests on +0x1029B84 bits 14/15) then the same instruction.
+    // Player, A2's berserk mode HP drain (per tick, live: -151 each time): `sub [rbx+0x10668], ecx` then the copy to
+    // health. Fallback: the computation before it (getHp vcall, int -> float, scale).
+    player_damage_berserk = &r.add("PlayerDamageBerserk", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                                .via(Strategy::pattern("29 8B 68 06 01 00 E8 ? ? ? ? 8B 83 68 06 01 00 89 83 58 08 00 00"))
+                                .via(Strategy::pattern("FF 90 F0 00 00 00 66 0F 6E C0 0F 5B C0 F3 0F 59 05 ? ? ? ? F3 0F 58 05").disasm(10, "29 8B 68 06 01 00"));
     player_damage_direct = &r.add("PlayerDamageDirect", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
                                .via(Strategy::pattern("29 BB 68 06 01 00 8B 83 68 06 01 00 79 0C"))
                                .via(Strategy::pattern("8B 05 ? ? ? ? 41 8B F0 8B FA 48 8B D9 0F BA E0 0E").disasm(40, "29 BB 68 06 01 00"));

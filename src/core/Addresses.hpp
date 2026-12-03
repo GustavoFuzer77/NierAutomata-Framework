@@ -31,6 +31,7 @@ inline core::Anchor* entity_terminate{};   // void(Entity*) -- mid-hooked for on
 inline core::Anchor* camera_update{};      // void(cCameraGame* this) -- cCameraGame vtable slot 2, per-frame update
 inline core::Anchor* enemy_damage{};  // mid-hook site: `sub [rdi+0x858], ebx` (rdi victim, ebx damage, [rbp+0x68] attacker)
 inline core::Anchor* player_damage{}; // mid-hook site: `sub [rbx+0x10668], edi` (rbx victim, edi damage), hits
+inline core::Anchor* player_damage_berserk{}; // `sub [rbx+0x10668], ecx`: A2 berserk drain (rbx player, ecx amount)
 inline core::Anchor* player_damage_direct{}; // same instruction in the direct-damage function (+0x4FE150)
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
 

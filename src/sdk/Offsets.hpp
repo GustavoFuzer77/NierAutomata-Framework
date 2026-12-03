@@ -71,6 +71,10 @@ inline constexpr uint32_t invincible_timer = 0x10364;           // float
 // BehaviorAppBase::health (+0x42A516, while [+0x10664] <= 0) and the damage code subtracts from it (+0x434898,
 // live: two hits of 10 and 8). Writing only BehaviorAppBase::health is undone on the next frame.
 inline constexpr uint32_t health_real = 0x10668;                // int32
+// NierFramework reversing (2026-12-02): entity handle of whoever hit the player last. The hit handler (+0x47AAC0)
+// stores it from the hit message (+0x68, same layout as the enemies' hit info) BEFORE the damage is applied.
+// Validated live: two different enemies, the handle changed to each one before its damage write.
+inline constexpr uint32_t last_attacker = 0x103A0;              // uint32 entity handle
 // Lock-on, validated live (2026-12-02, lock/unlock 5 times while recording): lock_on 1 = target locked, 0 = free;
 // lock_state 0 none, 1 locking, 2 locked, 3 releasing (10 also exists in the code); target_handle = entity handle
 // of the current/last target (kept after unlocking). State machine in the Pl0000 update (+0x51B212), which also

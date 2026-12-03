@@ -53,11 +53,18 @@ void install_hooks() {
         emit(static_cast<uintptr_t>(ctx.rdi), attacker, static_cast<uint32_t>(ctx.rbx), sdk::offsets::BehaviorAppBase::health);
     });
 
-    // `sub [rbx+0x10668], edi`: rbx = victim (Pl0000), edi = damage. Attacker: TODO(reversing).
-    const auto player = [](safetyhook::Context& ctx) {
+    // `sub [rbx+0x10668], edi`: rbx = victim (Pl0000), edi = damage. The hit handler stored the attacker before.
+    install("PlayerDamage", addresses::player_damage, [](safetyhook::Context& ctx) {
+        const auto victim = static_cast<uintptr_t>(ctx.rbx);
+        const auto attacker = mem::safe_read<uint32_t>(victim + sdk::offsets::Pl0000::last_attacker).value_or(0);
+        emit(victim, attacker, static_cast<uint32_t>(ctx.rdi), sdk::offsets::Pl0000::health_real);
+    });
+    // Not hits (no attacker): the direct-damage function (same registers) and A2's berserk drain (amount in ecx).
+    install("PlayerDamageDirect", addresses::player_damage_direct, [](safetyhook::Context& ctx) {
         emit(static_cast<uintptr_t>(ctx.rbx), 0, static_cast<uint32_t>(ctx.rdi), sdk::offsets::Pl0000::health_real);
-    };
-    install("PlayerDamage", addresses::player_damage, player);
-    install("PlayerDamageDirect", addresses::player_damage_direct, player);
+    });
+    install("PlayerDamageBerserk", addresses::player_damage_berserk, [](safetyhook::Context& ctx) {
+        emit(static_cast<uintptr_t>(ctx.rbx), 0, static_cast<uint32_t>(ctx.rcx), sdk::offsets::Pl0000::health_real);
+    });
 }
 } // namespace nierfw::core::damage
