@@ -77,6 +77,9 @@ typedef struct NierFWPlayerInfo {
     int32_t weapons[2][2];  /* item ids [set][0 = light attack, 1 = heavy attack], -1 or 0 = empty */
     int32_t pod;            /* active Pod: 0 = A, 1 = B, 2 = C */
     int32_t pod_programs[3]; /* raw program id of Pod A, B, C */
+    /* API 1.5 (filled only when size covers them; older plugins pass a smaller size and still work) */
+    int32_t pod_levels[3];   /* upgrade level 1..4 of Pod A, B, C, -1 = unknown */
+    int32_t pod_skin;        /* item id of the skin every Pod wears (952 = Cardboard Pod...), -1 = default / unknown */
 } NierFWPlayerInfo;
 
 typedef struct NierFWPluginVersion {

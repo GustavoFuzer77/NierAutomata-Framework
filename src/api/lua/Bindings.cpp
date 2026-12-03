@@ -184,7 +184,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         }
 
         // Pods: pod = "A"/"B"/"C" (active Pod), pod_programs = { A = id, B = id, C = id } (raw program ids),
-        // pod_program_names = { A = "A170: Scanner", ... } (nil = no program / no text).
+        // pod_program_names = { A = "A170: Scanner", ... } (nil = no program / no text), pod_levels = { A = 1..4, ... }.
         constexpr const char* POD_NAMES[] = {"A", "B", "C"};
         if (const auto v = player->pod()) {
             t["pod"] = POD_NAMES[*v];
@@ -198,6 +198,18 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             }
             t["pod_programs"] = programs;
             t["pod_program_names"] = names;
+        }
+        if (const auto lv = sdk::pod_levels()) {
+            auto levels = lua.create_table();
+            for (int i = 0; i < 3; ++i) {
+                levels[POD_NAMES[i]] = lv->levels[i];
+            }
+            t["pod_levels"] = levels;
+        }
+        // pod_skin = item id of the skin all Pods wear (nil = default look), pod_skin_name = its name.
+        if (const auto skin = sdk::pod_skin(); skin && *skin >= 0) {
+            t["pod_skin"] = *skin;
+            t["pod_skin_name"] = sdk::text::item_name(*skin);
         }
         if (const auto v = player->flashlight()) {
             t["flashlight"] = *v;

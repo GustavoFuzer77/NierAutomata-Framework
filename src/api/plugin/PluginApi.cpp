@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <deque>
 #include <memory>
@@ -288,7 +289,9 @@ void api_get_imgui_allocators(void** alloc_func, void** free_func, void** user_d
 }
 
 bool api_get_player_info(NierFWPlayerInfo* out) {
-    if (out == nullptr || out->size < sizeof(NierFWPlayerInfo)) {
+    // The struct grows at the end: accept the 1.1 layout (up to pod_programs), fill newer fields only if they fit.
+    constexpr size_t SIZE_1_1 = offsetof(NierFWPlayerInfo, pod_programs) + sizeof(NierFWPlayerInfo::pod_programs);
+    if (out == nullptr || out->size < SIZE_1_1) {
         return false;
     }
     const auto player = sdk::Player::get();
@@ -328,6 +331,13 @@ bool api_get_player_info(NierFWPlayerInfo* out) {
         for (int slot = 0; slot < 2; ++slot) {
             out->weapons[set][slot] = w ? w->ids[set][slot] : -1;
         }
+    }
+    if (out->size >= offsetof(NierFWPlayerInfo, pod_skin) + sizeof(int32_t)) {
+        const auto levels = sdk::pod_levels();
+        for (int i = 0; i < 3; ++i) {
+            out->pod_levels[i] = levels ? levels->levels[i] : -1;
+        }
+        out->pod_skin = sdk::pod_skin().value_or(-1);
     }
     return true;
 }

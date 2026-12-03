@@ -151,6 +151,24 @@ void register_all(core::AnchorResolver& r) {
                                  .via(Strategy::pattern("44 89 BF D8 07 01 00 48 8B CF E8").rip(11))
                                  .via(Strategy::string_ref("NPCWeaponParent", true).function_start());
 
+    // --- Pod save data ----------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-03, CE data breakpoints + live checks). When the player spawns,
+    // +0x484550 creates the 3 Pods: Pod i gets level = levels[i] (Pod +0x1B44; used as "level - 1" index into stat
+    // tables, compared with 1..4; the table is also written by the smith's upgrade shop "shop_RC_Smith") and the model
+    // of skins[character] (+0x7E83A0: skin 0..9 -> model 0x33010+, -1 = default 0x33000; character index 2 for A2
+    // models 0x10100/0x10101). All Pods share the character's skin (seen live). +0x7F5780 ("is skin item equipped")
+    // compares skins[character] with item id - 950: Grimoire Weiss 951 -> 1, Cardboard 952 -> 2, Retro Red 954 -> 4,
+    // all seen live on A2. Level 1 seen live for Pods A and C (not upgraded).
+    // Primary for both: the Pod spawn loop "lea r14, [levels] / mov edi, r12d / lea r15, [skins] / cmp edi, 2".
+    // Fallbacks: the second Pod-level loop (+0x52C0D0) and the "is skin equipped" function.
+    constexpr const char* POD_SPAWN = "4C 8D 35 ? ? ? ? 41 8B FC 4C 8D 3D ? ? ? ? 83 FF 02";
+    pod_levels = &r.add("PodLevels", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                     .via(Strategy::pattern(POD_SPAWN).rip(3))
+                     .via(Strategy::pattern("44 8B F7 F3 0F 10 35 ? ? ? ? 4C 8D 3D").rip(14));
+    pod_skins = &r.add("PodSkins", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                    .via(Strategy::pattern(POD_SPAWN).rip(13))
+                    .via(Strategy::pattern("83 FB 02 77 ? 33 C0 48 8D 15 ? ? ? ? 8D 8F 4A FC FF FF").rip(10));
+
     // --- Inventory --------------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-03, static + live check against the item menu): the item
     // list is 456 slots {int32 id (-1 = empty), uint32 flags, int32 count}; the game reaches slot i through

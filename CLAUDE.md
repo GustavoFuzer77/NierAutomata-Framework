@@ -111,7 +111,8 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   add = the game's MiscState.addItem, whose stub ignores `this` (checked at runtime), game thread) and `nier.text(key)`
   (src/sdk/GameText: TextHash + TextLookup(TextManager, hash, table 0..0x25); item names via the game's ItemTextHash /
   ItemTextTable, every category: items, weapons, chips, Pod programs = items 2001..2024). get_player also has
-  `weapons[set].light_name/heavy_name` and `pod_program_names`. Texts are read from memory, never from asset files.
+  `weapons[set].light_name/heavy_name`, `pod_program_names`, `pod_levels` (PodLevels anchor, 1..4) and `pod_skin`/`pod_skin_name`
+  (PodSkins anchor: one skin per character shared by its 3 Pods, item id = value + 950, -1 = default). Texts are read from memory, never from asset files.
 - Framework code calls a game function by name with `sdk::script::call_by_name` / `call_int` (catalog; checks thread,
   class, args; SEH). Lua bindings share `api/lua/LuaUtil.hpp` (require_game_thread, require_finite, vec3_table).
 - `nier.pod` (src/sdk/Pod, src/core/PodHooks): `get([pod])` (A/B/C, nil = active: entity, position, firing), `get_entity`,
@@ -180,7 +181,7 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
 - `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
   on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
-  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text. API version 1.5.
+  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text and NierFWPlayerInfo.pod_levels/pod_skin (the struct grows: check `size`). API version 1.5.
 - Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
   the plugin failed (shown in the Plugins tab).
 - Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).

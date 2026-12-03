@@ -171,7 +171,9 @@ nier.on_update(<span class="kw">function</span>()
     <div class="what">Snapshot: <code>position {x,y,z}</code>, <code>facing</code>, <code>character</code> ("2B"/"9S"/"A2"),
     <code>hp</code>, <code>hp_max</code>, <code>level</code>, <code>exp</code>, <code>money</code>, <code>action_state</code>,
     <code>weapon_set</code>, <code>weapons</code> (<code>weapons[1].light</code> id + <code>light_name</code> "Faith"...),
-    <code>pod</code>, <code>pod_programs</code> + <code>pod_program_names</code> ("A170: Scanner"), <code>lock_on</code>,
+    <code>pod</code>, <code>pod_programs</code> + <code>pod_program_names</code> ("A170: Scanner"),
+    <code>pod_levels</code> (<code>{A = 1..4, B, C}</code>, the smith's Pod upgrades), <code>pod_skin</code> +
+    <code>pod_skin_name</code> (item id of the skin all Pods wear, nil = default look), <code>lock_on</code>,
     <code>target</code>, <code>god_mode</code>, <code>flashlight</code>... nil in menus / loading. Names are in the game's
     language.</div>
 <pre><code><span class="kw">local</span> p = nier.get_player()

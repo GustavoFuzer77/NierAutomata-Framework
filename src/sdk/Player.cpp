@@ -298,6 +298,39 @@ std::optional<PodPrograms> pod_programs() {
     return a ? mem::safe_read<PodPrograms>(*a) : std::nullopt;
 }
 
+std::optional<PodLevels> pod_levels() {
+    const auto a = global(addresses::pod_levels);
+    return a ? mem::safe_read<PodLevels>(*a) : std::nullopt;
+}
+
+std::optional<int32_t> pod_skin() {
+    const auto a = global(addresses::pod_skins);
+    const auto player = Player::get();
+    if (!a || !player) {
+        return std::nullopt;
+    }
+    // Same choice as the Pod spawn code (+0x4846FF): A2 -> 2, otherwise 2B / 9S.
+    int index = -1;
+    switch (player->character()) {
+    case Character::TwoB:
+        index = 0;
+        break;
+    case Character::NineS:
+        index = 1;
+        break;
+    case Character::A2:
+        index = 2;
+        break;
+    default:
+        return std::nullopt;
+    }
+    const auto v = mem::safe_read<int32_t>(*a + index * sizeof(int32_t));
+    if (!v || *v < -1 || *v > 9) { // +0x7E83A0 accepts skins 0..9
+        return std::nullopt;
+    }
+    return *v < 0 ? -1 : 950 + *v; // +0x7F5780: skin == item id - 950
+}
+
 namespace {
 // Weapon ids of the game's weapon upgrade table (rows id/level/cost/material, stride 0xB8), read live on build
 // 0x6AC89519 (2026-12-02): 117 rows, 39 weapons. 1875-1877 are probably DLC weapons.

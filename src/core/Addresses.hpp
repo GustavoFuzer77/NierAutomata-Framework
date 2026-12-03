@@ -21,6 +21,8 @@ inline core::Anchor* player_money{};          // int32 money (G)
 inline core::Anchor* player_exp{};            // int32 experience points of the player
 inline core::Anchor* player_weapons{};        // int32[2][2] equipped weapon item ids [set][light, heavy], -1 = empty
 inline core::Anchor* player_pod_programs{};   // int32[3] program id of Pod A, B, C
+inline core::Anchor* pod_levels{};           // int32[3] upgrade level (1..4) of Pod A, B, C
+inline core::Anchor* pod_skins{};            // int32[3] Pod skin per character (2B, 9S, A2): -1 default, else item id - 950
 inline core::Anchor* text_manager{};          // the game's text tables object (passed to text_lookup)
 
 // Functions

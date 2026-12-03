@@ -84,11 +84,23 @@ struct EquippedWeapons {
 std::optional<EquippedWeapons> equipped_weapons();
 
 // Program id equipped on each Pod (PlayerPodPrograms anchor): [0] = Pod A, [1] = Pod B, [2] = Pod C.
-// Raw ids; seen live: 24 = Scanner, 1 = Laser. TODO(reversing): names of the other ids.
+// Raw ids; names: text::pod_program_name (24 = "A170: Scanner", 1 = "R010: Laser").
 struct PodPrograms {
     int32_t ids[3];
 };
 std::optional<PodPrograms> pod_programs();
+
+// Upgrade level (1..4, the smith's Pod upgrades) of Pod A, B, C (PodLevels anchor). The table always has 3 entries,
+// also for a Pod the player does not have yet. TODO(reversing): where the game marks a Pod as obtained.
+struct PodLevels {
+    int32_t levels[3];
+};
+std::optional<PodLevels> pod_levels();
+
+// Pod skin of the current character as an item id (952 = Cardboard Pod...), -1 = default look; nullopt without
+// player / anchor. Every Pod of a character shares it (PodSkins anchor, one entry per character; A2 validated live,
+// TODO(reversing): 2B = entry 0 and 9S = entry 1 come from code only).
+std::optional<int32_t> pod_skin();
 
 // Writes (game thread only). Both were tested live on 2026-12-02 by writing the arrays directly:
 // - a Pod program applies immediately (the game reads it when the program is used); 0 = no program, 1..24 = programs

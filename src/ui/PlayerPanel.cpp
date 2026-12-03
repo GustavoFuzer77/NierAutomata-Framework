@@ -110,18 +110,26 @@ void draw_player_panel() {
     row("Pods");
     if (const auto p = sdk::pod_programs()) {
         const auto active = player->pod();
+        const auto levels = sdk::pod_levels();
         for (int i = 0; i < 3; ++i) {
             if (i > 0) {
                 row("");
             }
             const auto program = p->ids[i] > 0 ? std::format("{} ({})", sdk::text::pod_program_name(p->ids[i]).value_or("?"), p->ids[i])
                                                : std::string{"no program"};
-            const auto text = std::format("{}: {}", sdk::text::pod_name(i).value_or(std::format("Pod {}", "ABC"[i])), program);
+            const auto pod_level = levels ? std::format(" Lv{}", levels->levels[i]) : std::string{};
+            const auto text = std::format("{}{}: {}", sdk::text::pod_name(i).value_or(std::format("Pod {}", "ABC"[i])), pod_level, program);
             if (active && *active == i) {
                 ImGui::Text("%s  (active)", text.c_str());
             } else {
                 ImGui::TextDisabled("%s", text.c_str());
             }
+        }
+        row("");
+        if (const auto skin = sdk::pod_skin(); skin && *skin >= 0) {
+            ImGui::TextDisabled("Skin: %s (%d)", sdk::text::item_name(*skin).value_or("?").c_str(), *skin);
+        } else {
+            ImGui::TextDisabled("Skin: default");
         }
     } else {
         ImGui::TextDisabled("-");
