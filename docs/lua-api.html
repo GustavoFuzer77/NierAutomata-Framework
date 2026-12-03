@@ -71,6 +71,7 @@
   <a href="#combat">Combat</a>
   <a href="#entities">Entities</a>
   <a href="#pod">Pod</a>
+  <a href="#inventory">Inventory &amp; game text</a>
   <a href="#camera">Camera</a>
   <a href="#game">Game state</a>
   <a href="#script">Game functions</a>
@@ -169,8 +170,10 @@ nier.on_update(<span class="kw">function</span>()
   <div class="fn any"><div class="sig">nier.get_player() &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">Snapshot: <code>position {x,y,z}</code>, <code>facing</code>, <code>character</code> ("2B"/"9S"/"A2"),
     <code>hp</code>, <code>hp_max</code>, <code>level</code>, <code>exp</code>, <code>money</code>, <code>action_state</code>,
-    <code>weapon_set</code>, <code>weapons</code>, <code>pod</code>, <code>pod_programs</code>, <code>lock_on</code>,
-    <code>target</code>, <code>god_mode</code>, <code>flashlight</code>... nil in menus / loading.</div>
+    <code>weapon_set</code>, <code>weapons</code> (<code>weapons[1].light</code> id + <code>light_name</code> "Faith"...),
+    <code>pod</code>, <code>pod_programs</code> + <code>pod_program_names</code> ("A170: Scanner"), <code>lock_on</code>,
+    <code>target</code>, <code>god_mode</code>, <code>flashlight</code>... nil in menus / loading. Names are in the game's
+    language.</div>
 <pre><code><span class="kw">local</span> p = nier.get_player()
 <span class="kw">if</span> p <span class="kw">then</span> nier.log(p.character, p.hp, p.position.x) <span class="kw">end</span></code></pre>
     <div class="uses"><b>Use for:</b> HUDs, conditions ("if running...", "if low hp..."), saving positions.</div></div>
@@ -315,6 +318,37 @@ nier.on_update(<span class="kw">function</span>()
 
   <div class="fn any"><div class="sig">nier.pod.status()<span class="tag any">ANY</span></div>
     <div class="what">Hook diagnostics: { controller_hook, pod_hook, pod_moves, pod_overrides }.</div></div>
+</section>
+
+<section id="inventory">
+  <h2>Inventory &amp; game text</h2>
+  <p class="lead">The item list (recovery items, materials, key items, Pod skins...) shared by every character, and the
+  game's own texts. Names come from the text the game already has in memory, in the player's language.
+  Weapons and Pod programs are equipped through <a href="#player">nier.player</a>.</p>
+
+  <div class="fn any"><div class="sig">nier.inventory.list() &rarr; { {slot, id, count, name}, ... }<span class="tag any">ANY</span></div>
+    <div class="what">Every used slot, in the game's order.</div>
+<pre><code><span class="kw">for</span> _, it <span class="kw">in</span> ipairs(nier.inventory.list()) <span class="kw">do</span>
+    nier.log(it.name, it.count)   <span class="com">-- "Small Recovery"  98</span>
+<span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> inventory viewers, "low on potions" warnings, crafting helpers.</div></div>
+
+  <div class="fn any"><div class="sig">nier.inventory.count(id) &middot; nier.inventory.name(id)<span class="tag any">ANY</span></div>
+    <div class="what">How many of an item you have (0 if none) / the name of any item id: items, weapons (1003 =
+    "Faith"), Pod programs (2001..2024), plug-in chips (3001 = "Weapon Attack Up").</div></div>
+
+  <div class="fn game"><div class="sig">nier.inventory.add(id, amount) &rarr; ok<span class="tag game">GAME</span></div>
+    <div class="what">Gives (or with a negative amount takes) items through the game's own <code>MiscState.addItem</code>:
+    the item's maximum is respected and a slot is freed at 0.</div>
+<pre><code>nier.inventory.add(<span class="num">0</span>, <span class="num">5</span>)    <span class="com">-- +5 Small Recovery</span></code></pre>
+    <div class="uses"><b>Use for:</b> rewards, shops, loot mods, "start with materials" options.</div></div>
+
+  <div class="fn any"><div class="sig">nier.text(key) &rarr; string | nil<span class="tag any">ANY</span></div>
+    <div class="what">Any UI text of the game by its key, in the current language. Keys seen so far:
+    <code>CORE_ITEM_NAME_%03d</code>, <code>CORE_WP_NAME_%04d</code> (weapons), <code>CORE_POD_NAME_%02d</code>
+    (01..03 = Pod A..C), <code>CORE_ACT_SKILL_NAME_%02d</code> (Pod programs).</div>
+<pre><code>nier.text(<span class="str">"CORE_POD_NAME_03"</span>)   <span class="com">-- "Pod C"</span></code></pre>
+    <div class="uses"><b>Use for:</b> mod UIs that show the game's own names, translated for free.</div></div>
 </section>
 
 <section id="camera">

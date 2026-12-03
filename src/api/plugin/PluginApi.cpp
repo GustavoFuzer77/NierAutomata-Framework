@@ -14,6 +14,8 @@
 #include "core/Memory.hpp"
 #include "core/PodHooks.hpp"
 #include "sdk/EntityList.hpp"
+#include "sdk/GameText.hpp"
+#include "sdk/Inventory.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
@@ -472,6 +474,23 @@ bool api_entity_get_invincible(uint32_t handle, float* seconds) {
     return true;
 }
 
+// --- API 1.5 ---
+int32_t api_inventory_count(int32_t item_id) {
+    return sdk::inventory::count(item_id).value_or(-1);
+}
+
+bool api_inventory_add(int32_t item_id, int32_t amount) {
+    return sdk::inventory::add(item_id, amount); // checks the game thread
+}
+
+uint32_t api_item_get_name(int32_t item_id, char* buffer, uint32_t size) {
+    return copy_string(sdk::text::item_name(item_id).value_or(""), buffer, size);
+}
+
+uint32_t api_get_text(const char* key, char* buffer, uint32_t size) {
+    return copy_string(key != nullptr ? sdk::text::get(key).value_or("") : std::string{}, buffer, size);
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -524,6 +543,10 @@ const NierFWFunctions g_functions{
     .entity_set_position = &api_entity_set_position,
     .entity_set_invincible = &api_entity_set_invincible,
     .entity_get_invincible = &api_entity_get_invincible,
+    .inventory_count = &api_inventory_count,
+    .inventory_add = &api_inventory_add,
+    .item_get_name = &api_item_get_name,
+    .get_text = &api_get_text,
 };
 } // namespace
 

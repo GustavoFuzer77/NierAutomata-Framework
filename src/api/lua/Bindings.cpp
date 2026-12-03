@@ -7,6 +7,7 @@
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "core/Paths.hpp"
+#include "sdk/GameText.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 
@@ -14,6 +15,7 @@
 #include "ConfigBindings.hpp"
 #include "EntityBindings.hpp"
 #include "GameBindings.hpp"
+#include "InventoryBindings.hpp"
 #include "LuaUtil.hpp"
 #include "PodBindings.hpp"
 
@@ -80,6 +82,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     bind_camera(lua, nier);
     bind_game(lua, nier);
     bind_config(lua, nier);
+    bind_inventory(lua, nier);
 
     // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
     nier["time"] = [] {
@@ -169,26 +172,32 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
                 auto slot = lua.create_table();
                 if (w->ids[set][0] > 0) { // -1 and 0 both mean empty
                     slot["light"] = w->ids[set][0];
+                    slot["light_name"] = sdk::text::item_name(w->ids[set][0]);
                 }
                 if (w->ids[set][1] > 0) {
                     slot["heavy"] = w->ids[set][1];
+                    slot["heavy_name"] = sdk::text::item_name(w->ids[set][1]);
                 }
                 sets[set + 1] = slot;
             }
             t["weapons"] = sets;
         }
 
-        // Pods: pod = "A"/"B"/"C" (active Pod), pod_programs = { A = id, B = id, C = id } (raw program ids).
+        // Pods: pod = "A"/"B"/"C" (active Pod), pod_programs = { A = id, B = id, C = id } (raw program ids),
+        // pod_program_names = { A = "A170: Scanner", ... } (nil = no program / no text).
         constexpr const char* POD_NAMES[] = {"A", "B", "C"};
         if (const auto v = player->pod()) {
             t["pod"] = POD_NAMES[*v];
         }
         if (const auto p = sdk::pod_programs()) {
             auto programs = lua.create_table();
+            auto names = lua.create_table();
             for (int i = 0; i < 3; ++i) {
                 programs[POD_NAMES[i]] = p->ids[i];
+                names[POD_NAMES[i]] = sdk::text::pod_program_name(p->ids[i]);
             }
             t["pod_programs"] = programs;
+            t["pod_program_names"] = names;
         }
         if (const auto v = player->flashlight()) {
             t["flashlight"] = *v;

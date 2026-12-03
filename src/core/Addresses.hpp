@@ -21,6 +21,7 @@ inline core::Anchor* player_money{};          // int32 money (G)
 inline core::Anchor* player_exp{};            // int32 experience points of the player
 inline core::Anchor* player_weapons{};        // int32[2][2] equipped weapon item ids [set][light, heavy], -1 = empty
 inline core::Anchor* player_pod_programs{};   // int32[3] program id of Pod A, B, C
+inline core::Anchor* text_manager{};          // the game's text tables object (passed to text_lookup)
 
 // Functions
 inline core::Anchor* entity_assign_name{}; // void(const char* name, Entity*)
@@ -36,6 +37,11 @@ inline core::Anchor* player_damage_direct{}; // same instruction in the direct-d
 inline core::Anchor* controller_update{}; // void(CharacterController* this) -- Pl0000+0xCA0, rebuilds the button words
 inline core::Anchor* pod_move{};          // void(BehaviorFunnel* pod) -- per-frame Pod movement (writes its position)
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
+inline core::Anchor* inventory_slot{};    // InventorySlot*(int index 0..455) -- nullptr outside the range
+inline core::Anchor* item_text_table{};   // int(int item_id) -- text table holding the item's name
+inline core::Anchor* item_text_hash{};    // uint32(int item_id) -- hash of the item's name key (CORE_ITEM_NAME_%03d...)
+inline core::Anchor* text_hash{};         // uint32(const char* key) -- CRC32 of the lowercased key, & 0x7FFFFFFF
+inline core::Anchor* text_lookup{};       // const wchar_t*(TextManager*, uint32 hash, int table 0..0x25)
 
 // VTables (MSVC RTTI) used to identify object types at runtime
 inline core::Anchor* vtable_pl0000{};

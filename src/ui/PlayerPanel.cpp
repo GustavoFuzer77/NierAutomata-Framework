@@ -6,6 +6,7 @@
 
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
+#include "sdk/GameText.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
 
@@ -92,7 +93,9 @@ void draw_player_panel() {
                 row("");
             }
             const bool active = set && *set == s;
-            const auto id = [](int32_t v) { return v > 0 ? std::to_string(v) : std::string{"empty"}; };
+            const auto id = [](int32_t v) {
+                return v > 0 ? std::format("{} ({})", sdk::text::item_name(v).value_or("?"), v) : std::string{"empty"};
+            };
             const auto text = std::format("Set {}: light {}, heavy {}{}", s + 1, id(w->ids[s][0]), id(w->ids[s][1]), active ? "  (active)" : "");
             if (active) {
                 ImGui::TextUnformatted(text.c_str());
@@ -109,11 +112,13 @@ void draw_player_panel() {
         const auto active = player->pod();
         for (int i = 0; i < 3; ++i) {
             if (i > 0) {
-                ImGui::SameLine();
+                row("");
             }
-            const auto text = std::format("{}: program {}", "ABC"[i], p->ids[i]);
+            const auto program = p->ids[i] > 0 ? std::format("{} ({})", sdk::text::pod_program_name(p->ids[i]).value_or("?"), p->ids[i])
+                                               : std::string{"no program"};
+            const auto text = std::format("{}: {}", sdk::text::pod_name(i).value_or(std::format("Pod {}", "ABC"[i])), program);
             if (active && *active == i) {
-                ImGui::Text("[%s]", text.c_str());
+                ImGui::Text("%s  (active)", text.c_str());
             } else {
                 ImGui::TextDisabled("%s", text.c_str());
             }

@@ -50,6 +50,12 @@
 -- UI (only inside nier.on_draw_ui): imgui.text / text_colored / button / checkbox / slider_float /
 --   input_text(label, text) -> changed, text / collapsing_header / same_line / separator
 --
+-- Inventory & game text:
+--   nier.inventory.list()          { {slot, id, count, name}, ... } (items shared by every character)
+--   nier.inventory.count(id) / name(id)   count (0 = none) / name of any item id (weapons, chips, programs too)
+--   nier.inventory.add(id, amount) game thread: the game's MiscState.addItem (negative removes)
+--   nier.text(key)                 any game UI text by key, e.g. nier.text("CORE_POD_NAME_03") -> "Pod C"
+--
 -- Pod:
 --   nier.pod.get([pod])            Pod "A"/"B"/"C" (nil = active): { pod, active, entity, position = {x,y,z}, firing } or nil
 --   nier.pod.set_control(on)       game thread: the game's Pod move mode (steer the Pod, character hidden); false = back

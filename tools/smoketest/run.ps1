@@ -61,6 +61,10 @@ $required = @(
     "SMOKETEST player setters on game thread =\s+false\s+false",
     "SMOKETEST equipment setters on game thread =\s+false\s+false\s+false",
     "SMOKETEST equipment bad args rejected =\s+true\s+true\s+true\s+true\s+true",
+    "\[Lua\] Loaded zz_test_inventory\.lua",
+    "SMOKETEST inventory =\s+0\s+nil\s+nil\s+nil",
+    "SMOKETEST inventory.add off-thread rejected =\s+true",
+    "SMOKETEST inventory.add on game thread =\s+false\s+true",
     "\[Lua\] Loaded zz_test_config\.lua",
     "SMOKETEST config =\s+true\s+nil\s+true\s+false\s+2\.5\s+7\s+hello world\s+0\.75\s+42",
     "SMOKETEST config missing / bad name =\s+false\s+true",
@@ -96,7 +100,7 @@ $required = @(
 )
 $required += @(
     "\[Plugin\] Loaded example_plugin\.dll",
-    "\[example_plugin\] initialized \(API 1\.4",
+    "\[example_plugin\] initialized \(API 1\.5",
     "\[example_plugin\] on_update ticks=5 game_thread=1",
     "\[example_plugin\] drew UI",
     "\[Plugin\] Loaded crash_plugin\.dll",

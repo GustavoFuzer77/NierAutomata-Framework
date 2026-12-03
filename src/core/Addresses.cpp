@@ -151,6 +151,47 @@ void register_all(core::AnchorResolver& r) {
                                  .via(Strategy::pattern("44 89 BF D8 07 01 00 48 8B CF E8").rip(11))
                                  .via(Strategy::string_ref("NPCWeaponParent", true).function_start());
 
+    // --- Inventory --------------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-03, static + live check against the item menu): the item
+    // list is 456 slots {int32 id (-1 = empty), uint32 flags, int32 count}; the game reaches slot i through
+    // +0x9CAAD0 (0..255 at +0x148C834, right after the money; 256..455 at +0x148D6D4). Validated live: ids 0..3 =
+    // Small/Medium/Large/Full Recovery (98/76/99/1 as in the menu), 600..602 = Copper/Iron/Silver Ore.
+    // Primary: the function's own range checks. Fallback: its call in the add-item function (+0x7CA0B0, the real body
+    // of MiscState.addItem) "mov ecx, edi / call / test rax, rax / jz / cmp [rax], ebx".
+    inventory_slot = &r.add("InventorySlot", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                         .via(Strategy::pattern("81 F9 C7 01 00 00 77 ? 81 F9 00 01 00 00 7D"))
+                         .via(Strategy::pattern("8B CF E8 ? ? ? ? 48 85 C0 74 04 39 18").rip(3));
+
+    // --- Game text ---------------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-03): the game's UI texts are key -> UTF-16 string tables
+    // ("CORE_ITEM_NAME_000" -> "Small Recovery"), already loaded in memory. Lookup = text_lookup(manager, hash, table)
+    // with hash = text_hash(key) (CRC32 of the lowercased key, & 0x7FFFFFFF) and table = one of 0x26 text tables.
+    // For items the game has helpers: item_text_hash(id) builds the right key for the item's category
+    // ("CORE_ITEM_NAME_%03d", "CORE_WP_NAME_%04d"...), item_text_table(id) picks the table.
+    // Primary for the four: an item-name call site (+0x88E57C) "mov ecx, r15d / call table / mov ecx, r15d /
+    // mov ebx, eax / call hash / mov edx, eax / lea rcx, [manager] / mov r8d, ebx / call lookup". Fallback: the same
+    // sequence with ecx = edi in three other functions (+0x908A88, +0x909091, +0x976032; all must agree).
+    constexpr const char* ITEM_TEXT_SITE = "41 8B CF E8 ? ? ? ? 41 8B CF 8B D8 E8 ? ? ? ? 8B D0 48 8D 0D ? ? ? ? 44 8B C3 E8";
+    constexpr const char* ITEM_TEXT_SITE_2 = "8B CF E8 ? ? ? ? 8B CF 8B D8 E8 ? ? ? ? 8B D0 48 8D 0D ? ? ? ? 44 8B C3 E8";
+    item_text_table = &r.add("ItemTextTable", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                          .via(Strategy::pattern(ITEM_TEXT_SITE).rip(4))
+                          .via(Strategy::pattern(ITEM_TEXT_SITE_2).rip(3));
+    item_text_hash = &r.add("ItemTextHash", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                         .via(Strategy::pattern(ITEM_TEXT_SITE).rip(14))
+                         .via(Strategy::pattern(ITEM_TEXT_SITE_2).rip(12));
+    text_manager = &r.add("TextManager", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                       .via(Strategy::pattern(ITEM_TEXT_SITE).rip(23))
+                       .via(Strategy::pattern(ITEM_TEXT_SITE_2).rip(21));
+    // Lookup fallback: its own body (table index <= 0x25, 0x58-byte tables).
+    text_lookup = &r.add("TextLookup", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                      .via(Strategy::pattern(ITEM_TEXT_SITE).rip(31))
+                      .via(Strategy::pattern("4C 8B C9 41 83 F8 25 77 13 85 D2 74 0F 49 63 C0 48 6B C8 58"));
+    // Key hash: strlen + tail jump to the hashing body. Fallback: the "id == -1 -> hash(\"CORE_SIGN_07\")" branch of
+    // the item and weapon name-hash functions (+0x86E4C5, +0x86E265: both must agree).
+    text_hash = &r.add("TextHash", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                    .via(Strategy::pattern("48 C7 C2 FF FF FF FF 48 FF C2 80 3C 11 00 75 F7 E9"))
+                    .via(Strategy::pattern("8B D9 83 F9 FF 75 1F 48 8D 0D ? ? ? ? E8").rip(15));
+
     // --- Damage (mid-hook sites) -----------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02), hardware write breakpoints on the hp of an enemy / of
     // the player while taking hits. Both sites are the instruction that applies the damage; they run on the game's

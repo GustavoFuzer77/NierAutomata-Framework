@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 4
+#define NIERFW_API_VERSION_MINOR 5
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -192,6 +192,15 @@ typedef struct NierFWFunctions {
                                                                             player characters, direct write otherwise */
     bool (*entity_set_invincible)(uint32_t handle, float seconds);       /* game thread; player characters and enemies */
     bool (*entity_get_invincible)(uint32_t handle, float* seconds);      /* false for other classes */
+
+    /* --- Inventory, game text (API 1.5; check size before using) ---
+       Strings are UTF-8; *_name / get_text return the full length (0 = none) and write at most buffer_size - 1
+       bytes + NUL. Any thread unless noted. */
+    int32_t (*inventory_count)(int32_t item_id);                   /* 0 if none, -1 if unavailable */
+    bool (*inventory_add)(int32_t item_id, int32_t amount);        /* game thread; the game's MiscState.addItem,
+                                                                      negative = remove, clamped to the item's max */
+    uint32_t (*item_get_name)(int32_t item_id, char* buffer, uint32_t buffer_size); /* items, weapons, chips, programs */
+    uint32_t (*get_text)(const char* key, char* buffer, uint32_t buffer_size);       /* any UI text by key */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {
