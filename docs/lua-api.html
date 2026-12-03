@@ -249,6 +249,14 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
     <div class="what">Read / write any character's HP (enemies too).</div>
     <div class="uses"><b>Use for:</b> one-hit kills, boss HP scaling, "enemies heal" hard mode.</div></div>
 
+  <div class="fn game"><div class="sig">entity:set_invincible(seconds) &middot; entity:invincible() &rarr; seconds | nil<span class="tag game">GAME</span></div>
+    <div class="what">The game's own invincibility timer of a player character or an enemy: hits are ignored while it
+    runs (0 ends it). Enemies use the game's <code>EmBase.setMutekiTimer</code>. <code>invincible()</code> works on any
+    thread; nil for other classes.</div>
+<pre><code><span class="kw">local</span> t = nier.player.get_target()
+<span class="kw">if</span> t <span class="kw">then</span> t:set_invincible(<span class="num">10</span>) <span class="kw">end</span>   <span class="com">-- boss shield phase</span></code></pre>
+    <div class="uses"><b>Use for:</b> boss phases, escort missions (protect an NPC), spawn protection.</div></div>
+
   <div class="fn any"><div class="sig">nier.get_entities("EmBase")<span class="tag any">ANY</span></div>
     <div class="what">All enemies (every enemy class derives from <code>EmBase</code>).</div>
 <pre><code><span class="kw">for</span> _, e <span class="kw">in</span> ipairs(nier.get_entities(<span class="str">"EmBase"</span>)) <span class="kw">do</span>
@@ -275,8 +283,10 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
   <div class="fn any"><div class="sig">e:get_position() &rarr; x, y, z &middot; e:get_facing() &middot; e:get_health_field()<span class="tag any">ANY</span></div>
     <div class="what">Position (three numbers, not a table), yaw in radians, raw HP field (no game call).</div></div>
 
-  <div class="fn game"><div class="sig">e:set_position(x, y, z)<span class="tag game">GAME</span><span class="tag exp">EXPERIMENTAL</span></div>
-    <div class="what">Teleports an entity.</div>
+  <div class="fn game"><div class="sig">e:set_position(x, y, z)<span class="tag game">GAME</span></div>
+    <div class="what">Teleports an entity. Player characters (2B / 9S / A2, also as buddy) use the game's own teleport
+    (<code>Pl0000.setPosResetHap</code>: velocity and previous position are reset, so nothing pulls them back). Other
+    entities get a direct position write, which is <b>experimental</b>: the game may move them back.</div>
     <div class="uses"><b>Use for:</b> teleports, "pull enemies", fly mods.</div></div>
 </section>
 
@@ -299,10 +309,6 @@ nier.on_update(<span class="kw">function</span>()
 <span class="kw">end</span>)</code></pre>
     <div class="uses"><b>Use for:</b> Pod drone / pilot mods, cosmetic Pod placement (shoulder Pod), Pod formations.</div></div>
 
-  <div class="fn any"><div class="sig">nier.pod.fire(on) &middot; firing()<span class="tag any">ANY</span></div>
-    <div class="what">Shortcut for <code>nier.player.hold("pod_fire", on)</code>.</div>
-    <div class="uses"><b>Use for:</b> auto-fire, turret mods.</div></div>
-
   <div class="fn game"><div class="sig">nier.pod.set_control(on) &middot; control()<span class="tag game">GAME</span></div>
     <div class="what">The game's own story "Pod move mode": you steer the Pod with the movement keys, the character
     is hidden and frozen. Off shows the character again. Ground-level only.</div></div>
@@ -323,13 +329,16 @@ nier.on_update(<span class="kw">function</span>()
     <div class="uses"><b>Use for:</b> camera-relative movement (forward = target &minus; position).</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.set_offset(distance_scale, shoulder, height[, shift_target]) &middot; clear_offset()<span class="tag any">ANY</span></div>
-    <div class="what">Closer / farther (1 = game distance), sideways (meters), up/down (meters).</div>
+    <div class="what">Closer / farther (1 = game distance), sideways (meters), up/down (meters). Each script has its
+    own offset and <code>clear_offset()</code> only removes yours; when several scripts set one, they are combined
+    (distance scales multiply, shoulder and height add up), so two camera mods don't fight every frame.</div>
 <pre><code>nier.camera.set_offset(<span class="num">0.7</span>, <span class="num">0.4</span>, <span class="num">-0.2</span>)   <span class="com">-- closer, over the right shoulder</span></code></pre>
     <div class="uses"><b>Use for:</b> over-the-shoulder cameras, combat zoom, cinematic presets.</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.set_focus(x, y, z) &middot; clear_focus()<span class="tag any">ANY</span></div>
     <div class="what">The camera orbits this world point instead of the character (game rotation and distance kept;
-    the offset applies on top).</div>
+    the offset applies on top). One focus at a time: the last script to call <code>set_focus</code> owns it, and
+    another script's <code>clear_focus()</code> leaves it alone.</div>
 <pre><code><span class="kw">local</span> t = nier.player.get_target()
 <span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_focus(t:get_position()) <span class="kw">end</span>   <span class="com">-- look at the locked enemy</span></code></pre>
     <div class="uses"><b>Use for:</b> drone / spectator cameras, kill cam, boss intros, following an NPC.
@@ -412,7 +421,18 @@ me:call(<span class="str">"Behavior.onTrans"</span>)                     <span c
   <div class="fn any"><div class="sig">nier.data_dir() &rarr; path<span class="tag any">ANY</span></div>
     <div class="what">Absolute path of the <code>nierframework</code> folder. Use it for your files (the working
     directory is not the game folder).</div>
-<pre><code><span class="kw">local</span> f = io.open(nier.data_dir() .. <span class="str">"/my_mod.cfg"</span>, <span class="str">"w"</span>)</code></pre></div>
+<pre><code><span class="kw">local</span> f = io.open(nier.data_dir() .. <span class="str">"/my_mod.log"</span>, <span class="str">"a"</span>)</code></pre></div>
+  <div class="fn any"><div class="sig">nier.config.load(name, settings) &rarr; found &middot; nier.config.save(name, settings) &rarr; ok, err<span class="tag any">ANY</span></div>
+    <div class="what">Settings saved as <code>nierframework/&lt;name&gt;.cfg</code> (readable <code>key=value</code> lines).
+    Your table with the default values is the schema: <code>load</code> only reads keys that exist in it and converts
+    each value to the type of its default, so a hand-edited or old file can't break your script. Nested tables become
+    dotted keys (<code>idle.distance=0.9</code>). Names: letters, digits, <code>_</code> and <code>-</code>.</div>
+<pre><code><span class="kw">local</span> settings = { enabled = <span class="kw">true</span>, speed = <span class="num">8.0</span>, keys = { toggle = <span class="num">0x47</span> } }
+nier.config.load(<span class="str">"my_mod"</span>, settings)            <span class="com">-- at startup; missing file = keep defaults</span>
+<span class="com">-- ... in your UI:</span>
+<span class="kw">if</span> imgui.button(<span class="str">"Save"</span>) <span class="kw">then</span> nier.config.save(<span class="str">"my_mod"</span>, settings) <span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> any mod option that should survive a restart. <code>nier.config.path(name)</code>
+    gives the file path.</div></div>
   <div class="fn any"><div class="sig">nier.is_game_thread()<span class="tag any">ANY</span></div>
     <div class="what">True inside game-thread callbacks.</div></div>
 </section>

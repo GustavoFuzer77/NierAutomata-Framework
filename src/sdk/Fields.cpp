@@ -68,7 +68,7 @@ const std::vector<Def> g_fields = {
     {"Pl0000", "pod_index", offsets::Pl0000::pod_index, Type::U32, Status::Unverified, AMP},
     {"Pl0000", "buddy_handle", offsets::Pl0000::buddy_handle, Type::Handle, Status::Unverified,
         "FROM AutomataMP; self-check: 0 or a live EntityList handle", &check_handle},
-    {"Pl0000", "run_speed_type", offsets::Pl0000::run_speed_type, Type::U32, Status::Unverified, AMP},
+    {"Pl0000", "control_type", offsets::Pl0000::control_type, Type::U32, Status::Validated, "0 player, 1 buddy AI, 4 NPC (setPlayerFromNPC / setBuddyFromNpc / setNpcFromBuddy)"},
     {"Pl0000", "shorts_torn", offsets::Pl0000::shorts_torn, Type::Bool, Status::Unverified, AMP},
     {"Pl0000", "wearing_mask", offsets::Pl0000::wearing_mask, Type::Bool, Status::Unverified, AMP},
     {"Pl0000", "flashlight", offsets::Pl0000::flashlight, Type::Bool, Status::Unverified, AMP},

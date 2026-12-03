@@ -2,6 +2,7 @@
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
 #include <algorithm>
+#include <cmath>
 
 #include <atomic>
 
@@ -135,11 +136,41 @@ Character Player::character() const {
 }
 
 std::optional<float> Player::invincible_frames() const {
-    return mem::safe_read<float>(m_behavior + offsets::Pl0000::invincible_timer);
+    return character_invincible_frames(m_behavior);
 }
 
 bool Player::set_invincible_frames(float frames) const {
-    return core::game_thread::is_game_thread() && mem::safe_write(m_behavior + offsets::Pl0000::invincible_timer, std::max(frames, 0.0f));
+    return set_character_invincible(m_behavior, frames);
+}
+
+std::optional<float> character_invincible_frames(uintptr_t behavior) {
+    const auto info = behavior != 0 ? rtti::from_object(behavior) : nullptr;
+    if (info == nullptr) {
+        return std::nullopt;
+    }
+    if (rtti::derives_from(*info, "Pl0000")) {
+        return mem::safe_read<float>(behavior + offsets::Pl0000::invincible_timer);
+    }
+    if (rtti::derives_from(*info, "EmBase")) {
+        return mem::safe_read<float>(behavior + offsets::EmBase::invincible_timer);
+    }
+    return std::nullopt;
+}
+
+bool set_character_invincible(uintptr_t behavior, float frames) {
+    const auto info = behavior != 0 ? rtti::from_object(behavior) : nullptr;
+    if (!core::game_thread::is_game_thread() || info == nullptr || !std::isfinite(frames)) {
+        return false;
+    }
+    frames = std::max(frames, 0.0f);
+    if (rtti::derives_from(*info, "Pl0000")) {
+        return mem::safe_write(behavior + offsets::Pl0000::invincible_timer, frames);
+    }
+    if (rtti::derives_from(*info, "EmBase")) {
+        const script::Value arg = static_cast<double>(frames);
+        return script::call_by_name("EmBase.setMutekiTimer", behavior, {&arg, 1}).error.empty();
+    }
+    return false;
 }
 
 std::optional<bool> Player::flashlight() const {

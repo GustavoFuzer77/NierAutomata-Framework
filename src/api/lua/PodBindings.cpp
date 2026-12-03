@@ -87,15 +87,12 @@ void bind_pod(sol::state& lua, sol::table nier) {
         const auto v = sdk::pod_control();
         return v ? sol::make_object(ts, *v) : sol::make_object(ts, sol::lua_nil);
     };
-    // Hold / release the Pod fire button: the game sees it held on top of the real pad until released.
-    pod["fire"] = [](bool on) { core::pod::hold(core::pod::BUTTON_POD_FIRE, on); };
     // Keeps the active Pod at a world position (applied right after the game moves it, every frame) until cleared.
     pod["set_position"] = [](float x, float y, float z) {
         require_finite("nier.pod.set_position", x, y, z);
         core::pod::set_position(x, y, z);
     };
     pod["clear_position"] = [] { core::pod::clear_position(); };
-    pod["firing"] = [] { return (core::pod::held() & core::pod::BUTTON_POD_FIRE) != 0; };
     pod["position_overridden"] = [] { return core::pod::position_overridden(); };
     // Hook status: { controller_hook, pod_hook, pod_moves, pod_overrides }
     // Virtual buttons of the controlled character (nier.player.*), any thread: the game sees them held on top of the

@@ -73,6 +73,12 @@ public:
     using BehaviorAppBase::BehaviorAppBase;
 };
 
+// Moves a cModel-derived behavior. Player characters (Pl0000) use the game's own teleport, Pl0000.setPosResetHap
+// (+0x4F16B0 -> +0x4F0FA0: also resets the previous-frame positions and the velocity, so the physics does not pull
+// it back). Anything else: EXPERIMENTAL direct write of cModel::position (the game may overwrite it on the next
+// update). Game thread only; false if not a cModel, not finite or the call failed.
+bool set_model_position(uintptr_t behavior, const Vector3f& pos);
+
 // Behavior of the entity with this handle as a T (Model, Pl0000...), nullopt if the entity is gone or its behavior does
 // not derive from T::CLASS.
 template <typename T> std::optional<T> behavior_as(uint32_t handle);

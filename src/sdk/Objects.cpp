@@ -1,10 +1,12 @@
 // Ported from AutomataMP (https://github.com/praydog/AutomataMP)
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
+#include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
 #include "Offsets.hpp"
 #include "Rtti.hpp"
+#include "ScriptCatalog.hpp"
 
 #include "Objects.hpp"
 
@@ -40,6 +42,20 @@ std::optional<float> Pl0000::speed() const {
 
 std::optional<uint32_t> Pl0000::buddy_handle() const {
     return mem::safe_read<uint32_t>(m_address + offsets::Pl0000::buddy_handle);
+}
+
+bool set_model_position(uintptr_t behavior, const Vector3f& pos) {
+    const auto info = behavior != 0 ? rtti::from_object(behavior) : nullptr;
+    if (!core::game_thread::is_game_thread() || info == nullptr || !rtti::derives_from(*info, Model::CLASS) || !is_finite(pos)) {
+        return false;
+    }
+    if (rtti::derives_from(*info, Pl0000::CLASS)) {
+        const script::Value arg = script::Vec4{pos.x, pos.y, pos.z, 1.0f};
+        return script::call_by_name("Pl0000.setPosResetHap", behavior, {&arg, 1}).error.empty();
+    }
+    const auto addr = behavior + offsets::cModel::position;
+    const auto old = mem::safe_read<Vector4f>(addr);
+    return old && mem::safe_write(addr, Vector4f{pos.x, pos.y, pos.z, old->w});
 }
 
 template <typename T> std::optional<T> behavior_as(uint32_t handle) {

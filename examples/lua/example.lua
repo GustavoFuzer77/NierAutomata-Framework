@@ -31,6 +31,8 @@
 --                                  victim/attacker are Entity (attacker nil when there is none: A2's berserk drain,
 --                                  other non-hit damage); hp = victim hp right after the hit
 --   entity:set_hp(hp)              game thread; any character (enemies too), clamped to 0..hp_max
+--   entity:set_invincible(seconds) game thread; player characters and enemies (the game's own timer), 0 ends it
+--   entity:invincible()            seconds left, nil for other classes
 --   Enemies: nier.get_entities("EmBase"); their hp: entity:get_hp() / get_hp_max() (game thread) or get_health_field()
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
 --                                   18 evade, 20 heavy attack; other values not mapped yet)
@@ -40,8 +42,10 @@
 --   nier.is_game_thread()
 --   nier.time()                    seconds (monotonic, fractional) for speeds / timers / blends
 --   nier.data_dir()                absolute path of the nierframework folder ("C:/.../nierframework");
---                                  use it for your files: io.open(nier.data_dir() .. "/my_mod.cfg", "w")
+--                                  use it for your files: io.open(nier.data_dir() .. "/my_mod.log", "a")
 --                                  (relative paths depend on the working dir, which is not the game folder)
+--   nier.config.load(name, settings) / save(name, settings)   settings table <-> nierframework/<name>.cfg;
+--                                  load only reads keys present in `settings` (your defaults), typed like them
 --
 -- UI (only inside nier.on_draw_ui): imgui.text / text_colored / button / checkbox / slider_float /
 --   input_text(label, text) -> changed, text / collapsing_header / same_line / separator
@@ -50,7 +54,6 @@
 --   nier.pod.get([pod])            Pod "A"/"B"/"C" (nil = active): { pod, active, entity, position = {x,y,z}, firing } or nil
 --   nier.pod.set_control(on)       game thread: the game's Pod move mode (steer the Pod, character hidden); false = back
 --   nier.pod.control()             true/false, nil without a player
---   nier.pod.fire(on) / firing()   hold the Pod fire button (virtual) until fire(false)
 --   nier.pod.set_position(x, y, z) / clear_position()   keep the active Pod at a world position (every frame)
 --   nier.player.hold(button[, down]) virtual button ("light", "heavy", "jump", "evade", "pod_fire", "pod_program")
 --                                  held until released; nier.player.release_all(), nier.player.held()
@@ -63,7 +66,7 @@
 --   nier.camera.set_offset(distance_scale, shoulder, height[, shift_target])
 --                                  applied after every camera update in gameplay (paused in menus,
 --                                  loading, cutscenes and other camera modes); cleared on script reload
---   nier.camera.clear_offset()
+--   nier.camera.clear_offset()      offsets are per script (several scripts: combined); clears only yours
 --   nier.camera.set_focus(x, y, z) orbit this world point instead of the character (game rotation and distance
 --                                  kept, offset applies on top); nier.camera.clear_focus()
 --   nier.camera.status()           "active", "paused: <reason>", "idle", "overridden by the Camera tab", "unavailable"
@@ -91,7 +94,8 @@
 -- Entity (holds only a handle; methods return nil once the entity is gone):
 --   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")
 --   e:get_position() -> x, y, z    e:get_facing()    e:get_health_field()
---   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) [experimental]
+--   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) (the game's teleport for
+--   player characters, experimental direct write for anything else)
 
 nier.log("example.lua loaded")
 

@@ -108,7 +108,10 @@ inline constexpr uint32_t lock_on = 0x1AE4;                     // int32 (bool)
 inline constexpr uint32_t lock_state = 0x16C80;                 // int32
 inline constexpr uint32_t target_handle = 0x10A0C;              // uint32 entity handle (0xFFFFFFFF / stale when none)
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle
-inline constexpr uint32_t run_speed_type = 0x16488;             // uint32 (ERunSpeedType)
+// Who controls this character, uint32: 0 = the player, 1 = buddy (AI companion), 4 = NPC. Confirmed by code (2026-12-03):
+// Pl0000.setPlayerFromNPC (+0x4F0DA0) writes 0, setBuddyFromNpc (+0x4E9F10) 1, setNpcFromBuddy (+0x4F0260) 4.
+// AutomataMP named it run_speed_type (ERunSpeedType), which it is not.
+inline constexpr uint32_t control_type = 0x16488;
 inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool. Live: 1 on A2 (meaning unclear: TODO(reversing))
 // Confirmed by code (2026-12-02): Pl0000.setGoggleOff (+0x4EE2E0) writes 0 here. No "on" script function found.
 inline constexpr uint32_t wearing_mask = 0x16CEC;               // bool
@@ -122,6 +125,15 @@ namespace BehaviorFunnel {
 inline constexpr uint32_t fire_state = 0x3BD0; // int32. Live: 2 idle, 4 while the fire button is held
 inline constexpr uint32_t shot_active = 0x17E8; // int32. Live: 1 while a shot is going out, 0 between bursts
 } // namespace BehaviorFunnel
+
+// EmBase: base of every enemy class. NierFramework reversing, build 0x6AC89519 (2026-12-03, static).
+namespace EmBase {
+// float, 60 Hz frames, counts down. EmBase.setMutekiTimer(float) (+0x633BB0) writes it; the enemy update (+0x689004)
+// subtracts the object's frame time while > 0; +0x6B8B59 skips hit processing while hp > 0 and it is > 0. The game
+// itself gives 2..60 frames after some attacks (156 constant writes). Validated live 2026-12-03: 15 s on an Em0010,
+// it counted down ~1 s per second and the enemy took no damage while hit.
+inline constexpr uint32_t invincible_timer = 0x5F28;
+} // namespace EmBase
 
 // cCameraGame: global object (addresses::camera_game). NierFramework reversing, build 0x6AC89519
 // (2026-12-01): static analysis of the update / input->angles methods + live memory recording.

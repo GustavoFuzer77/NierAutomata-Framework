@@ -134,21 +134,13 @@ void bind_entities(sol::state& lua, sol::table nier) {
             return f ? sol::optional<float>{*f} : sol::nullopt;
         },
 
-        // EXPERIMENTAL: writes cModel::position (offset FROM AutomataMP; the game may overwrite it on the
-        // next physics update). Game thread only. Returns true if written.
+        // Moves the entity (sdk::set_model_position): the game's own teleport for player characters, an EXPERIMENTAL
+        // direct write for anything else. Game thread only. Returns true if done.
         "set_position", [](const LuaEntity& e, float x, float y, float z) {
             require_game_thread("entity:set_position");
+            require_finite("entity:set_position", x, y, z);
             const auto r = resolve(e);
-            if (!r || !r->behavior || !is_a(*r, "cModel")) {
-                return false;
-            }
-            const auto addr = *r->behavior + sdk::offsets::cModel::position;
-            const auto w = mem::safe_read<sdk::Vector4f>(addr);
-            if (!w) {
-                return false;
-            }
-            const sdk::Vector4f value{x, y, z, w->w};
-            return mem::safe_copy(reinterpret_cast<void*>(addr), &value, sizeof(value));
+            return r && r->behavior && sdk::set_model_position(*r->behavior, sdk::Vector3f{x, y, z});
         },
 
         // Raw BehaviorAppBase::health field read (any thread).
@@ -168,6 +160,20 @@ void bind_entities(sol::state& lua, sol::table nier) {
             require_game_thread("entity:set_hp");
             const auto r = resolve(e);
             return r && r->behavior && sdk::set_character_hp(*r->behavior, hp);
+        },
+
+        // Invincibility (player characters and enemies): seconds left of the game's own timer, nil for other classes.
+        "invincible", [](const LuaEntity& e) -> sol::optional<float> {
+            const auto r = resolve(e);
+            const auto f = r && r->behavior ? sdk::character_invincible_frames(*r->behavior) : std::nullopt;
+            return f ? sol::optional<float>{*f / 60.0f} : sol::nullopt;
+        },
+        // Hits are ignored for `seconds` (0 ends it). Game thread only. Pl0000: the timer nier.player.set_invincible
+        // uses; EmBase: the game's EmBase.setMutekiTimer. Returns false for other classes.
+        "set_invincible", [](const LuaEntity& e, float seconds) {
+            require_game_thread("entity:set_invincible");
+            const auto r = resolve(e);
+            return r && r->behavior && sdk::set_character_invincible(*r->behavior, seconds * 60.0f);
         },
 
         // Game's own getHp / getHpMax (game thread only).

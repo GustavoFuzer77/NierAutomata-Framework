@@ -12,10 +12,12 @@
 #include "core/EventBus.hpp"
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
+#include "core/PodHooks.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
+#include "sdk/Pod.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/Objects.hpp"
 #include "sdk/ScriptCatalog.hpp"
@@ -382,6 +384,94 @@ bool api_entity_set_hp(uint32_t handle, int32_t hp) {
     return behavior && sdk::set_character_hp(*behavior, hp); // checks the game thread and the class
 }
 
+// --- API 1.4 ---
+// The C button bits are the game's own bits (core::pod::BUTTON_*); keep them in sync.
+static_assert(NIERFW_BUTTON_LIGHT == core::pod::BUTTON_LIGHT && NIERFW_BUTTON_HEAVY == core::pod::BUTTON_HEAVY &&
+              NIERFW_BUTTON_JUMP == core::pod::BUTTON_JUMP && NIERFW_BUTTON_POD_PROGRAM == core::pod::BUTTON_POD_PROGRAM &&
+              NIERFW_BUTTON_POD_FIRE == core::pod::BUTTON_POD_FIRE && NIERFW_BUTTON_EVADE == core::pod::BUTTON_EVADE);
+
+void api_player_hold(uint32_t buttons, bool down) {
+    core::pod::hold(buttons & core::pod::BUTTON_ALL, down);
+}
+
+void api_player_release_all() {
+    core::pod::release_all();
+}
+
+uint32_t api_player_held() {
+    return core::pod::held();
+}
+
+uint32_t api_player_buttons() {
+    return core::pod::real_buttons();
+}
+
+void api_player_block_buttons(bool on) {
+    core::pod::set_block_buttons(on);
+}
+
+bool api_player_buttons_blocked() {
+    return core::pod::block_buttons();
+}
+
+void api_player_block_movement(bool on) {
+    core::pod::set_block_movement(on);
+}
+
+bool api_player_movement_blocked() {
+    return core::pod::block_movement();
+}
+
+bool api_pod_get(int32_t pod, NierFWPodInfo* out) {
+    const auto p = pod < 0 ? sdk::active_pod() : sdk::pod(pod);
+    if (out == nullptr || !p) {
+        return false;
+    }
+    const auto active = sdk::active_pod();
+    *out = NierFWPodInfo{p->index, p->handle, NierFWVec3{p->position.x, p->position.y, p->position.z},
+        active && active->index == p->index, p->firing};
+    return true;
+}
+
+void api_pod_set_position(float x, float y, float z) {
+    if (sdk::is_finite(sdk::Vector3f{x, y, z})) {
+        core::pod::set_position(x, y, z);
+    }
+}
+
+void api_pod_clear_position() {
+    core::pod::clear_position();
+}
+
+bool api_pod_set_control(bool on) {
+    return core::game_thread::is_game_thread() && sdk::set_pod_control(on);
+}
+
+int32_t api_pod_get_control() {
+    const auto on = sdk::pod_control();
+    return on ? (*on ? 1 : 0) : -1;
+}
+
+bool api_entity_set_position(uint32_t handle, const NierFWVec3* pos) {
+    const auto behavior = behavior_of(handle);
+    return pos != nullptr && behavior && sdk::set_model_position(*behavior, sdk::Vector3f{pos->x, pos->y, pos->z});
+}
+
+bool api_entity_set_invincible(uint32_t handle, float seconds) {
+    const auto behavior = behavior_of(handle);
+    return behavior && sdk::set_character_invincible(*behavior, seconds * 60.0f); // checks the game thread and the class
+}
+
+bool api_entity_get_invincible(uint32_t handle, float* seconds) {
+    const auto behavior = behavior_of(handle);
+    const auto frames = behavior ? sdk::character_invincible_frames(*behavior) : std::nullopt;
+    if (seconds == nullptr || !frames) {
+        return false;
+    }
+    *seconds = *frames / 60.0f;
+    return true;
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -418,6 +508,22 @@ const NierFWFunctions g_functions{
     .on_damage = &api_on_damage,
     .player_get_target = &api_player_get_target,
     .entity_set_hp = &api_entity_set_hp,
+    .player_hold = &api_player_hold,
+    .player_release_all = &api_player_release_all,
+    .player_held = &api_player_held,
+    .player_buttons = &api_player_buttons,
+    .player_block_buttons = &api_player_block_buttons,
+    .player_buttons_blocked = &api_player_buttons_blocked,
+    .player_block_movement = &api_player_block_movement,
+    .player_movement_blocked = &api_player_movement_blocked,
+    .pod_get = &api_pod_get,
+    .pod_set_position = &api_pod_set_position,
+    .pod_clear_position = &api_pod_clear_position,
+    .pod_set_control = &api_pod_set_control,
+    .pod_get_control = &api_pod_get_control,
+    .entity_set_position = &api_entity_set_position,
+    .entity_set_invincible = &api_entity_set_invincible,
+    .entity_get_invincible = &api_entity_get_invincible,
 };
 } // namespace
 

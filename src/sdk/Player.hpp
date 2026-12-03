@@ -104,6 +104,12 @@ bool is_known_weapon(int32_t weapon_id);
 // Pl0000 it also writes the real value (Pl0000::health_real). Game thread only (false elsewhere or if not a character).
 bool set_character_hp(uintptr_t behavior, int32_t hp);
 
+// Invincibility timer (60 Hz frames, counts down; > 0 = hits ignored) of the player (Pl0000) or an enemy (EmBase);
+// nullopt for other classes. Setting: game thread only. Pl0000 = direct write (the game's Pl0000.setEventMuteki only
+// writes a fixed 300.0 to the same field); EmBase = the game's EmBase.setMutekiTimer.
+std::optional<float> character_invincible_frames(uintptr_t behavior);
+bool set_character_invincible(uintptr_t behavior, float frames);
+
 // God mode: while on, the player's invincibility timer is kept topped up every game tick (tick_god_mode, called from
 // the game thread by the framework). Any thread can toggle it; it survives character changes and loads.
 void set_god_mode(bool on);

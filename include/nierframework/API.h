@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 3
+#define NIERFW_API_VERSION_MINOR 4
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -98,6 +98,23 @@ typedef struct NierFWDamageEvent {
 } NierFWDamageEvent;
 typedef void (*NierFWDamageCallback)(const NierFWDamageEvent* e, void* user);
 
+/* API 1.4: buttons of the controlled character (bit flags, combine with |). */
+#define NIERFW_BUTTON_LIGHT 0x01u       /* light attack */
+#define NIERFW_BUTTON_HEAVY 0x02u       /* heavy attack */
+#define NIERFW_BUTTON_JUMP 0x04u
+#define NIERFW_BUTTON_POD_PROGRAM 0x10u
+#define NIERFW_BUTTON_POD_FIRE 0x40u
+#define NIERFW_BUTTON_EVADE 0x80u
+
+/* API 1.4: one of the controlled character's Pods. */
+typedef struct NierFWPodInfo {
+    int32_t index;       /* 0 = A, 1 = B, 2 = C */
+    uint32_t handle;     /* entity handle */
+    NierFWVec3 position;
+    bool active;         /* the Pod on screen */
+    bool firing;         /* fire button held */
+} NierFWPodInfo;
+
 typedef struct NierFWFunctions {
     uint32_t size; /* sizeof(NierFWFunctions) as compiled into NierFramework */
 
@@ -154,6 +171,27 @@ typedef struct NierFWFunctions {
     NierFWCallbackId (*on_damage)(NierFWDamageCallback cb, void* user); /* remove with remove_callback */
     uint32_t (*player_get_target)(void);               /* any thread; locked-on target handle, 0 if not locked */
     bool (*entity_set_hp)(uint32_t handle, int32_t hp); /* game thread; clamped to 0..hp_max (enemies, NPCs, player) */
+
+    /* --- Input, Pod, entities (API 1.4; check size before using) ---
+       Virtual buttons: held on top of the real pad until released (first frame = a press). Holds, blocks and the Pod
+       position are shared with Lua and cleared when scripts are reloaded. Any thread unless noted. */
+    void (*player_hold)(uint32_t buttons, bool down); /* NIERFW_BUTTON_* bits */
+    void (*player_release_all)(void);
+    uint32_t (*player_held)(void);                    /* virtual buttons held */
+    uint32_t (*player_buttons)(void);                 /* buttons the player really holds (also while blocked) */
+    void (*player_block_buttons)(bool on);            /* the game ignores the real buttons (not movement) */
+    bool (*player_buttons_blocked)(void);
+    void (*player_block_movement)(bool on);           /* the game ignores the real movement input */
+    bool (*player_movement_blocked)(void);
+    bool (*pod_get)(int32_t pod, NierFWPodInfo* out); /* pod 0..2, -1 = active; false if no player / no such Pod */
+    void (*pod_set_position)(float x, float y, float z); /* keeps the active Pod there every frame */
+    void (*pod_clear_position)(void);
+    bool (*pod_set_control)(bool on);                 /* game thread; the game's Pod move mode (character hidden) */
+    int32_t (*pod_get_control)(void);                 /* 1 on, 0 off, -1 no player */
+    bool (*entity_set_position)(uint32_t handle, const NierFWVec3* pos); /* game thread; the game's teleport for
+                                                                            player characters, direct write otherwise */
+    bool (*entity_set_invincible)(uint32_t handle, float seconds);       /* game thread; player characters and enemies */
+    bool (*entity_get_invincible)(uint32_t handle, float* seconds);      /* false for other classes */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

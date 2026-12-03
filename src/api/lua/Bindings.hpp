@@ -32,6 +32,9 @@ struct BindingContext {
 // The `nier` table: on_* registration, log, get_player, entities (EntityBindings).
 void bind_nier(sol::state& lua, BindingContext ctx);
 
+// Name of the script whose code is running right now (loading or inside a callback), "?" outside scripts.
+std::string current_script_name();
+
 // Minimal `imgui` table. Functions error out unless called from inside nier.on_draw_ui.
 void bind_imgui(sol::state& lua);
 void set_imgui_allowed(bool allowed);

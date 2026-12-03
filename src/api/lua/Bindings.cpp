@@ -11,6 +11,7 @@
 #include "sdk/Player.hpp"
 
 #include "CameraBindings.hpp"
+#include "ConfigBindings.hpp"
 #include "EntityBindings.hpp"
 #include "GameBindings.hpp"
 #include "LuaUtil.hpp"
@@ -51,6 +52,10 @@ std::string join_args(sol::variadic_args args, sol::this_state ts) {
 }
 } // namespace
 
+std::string current_script_name() {
+    return script_tag();
+}
+
 void set_imgui_allowed(bool allowed) {
     g_imgui_allowed = allowed;
 }
@@ -74,6 +79,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     bind_entities(lua, nier);
     bind_camera(lua, nier);
     bind_game(lua, nier);
+    bind_config(lua, nier);
 
     // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
     nier["time"] = [] {

@@ -102,13 +102,16 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `on_entity_destroy`). Entity/input events are queued by the hooks and delivered later on those threads.
 - A callback that errors is disabled (logged once, shown in the Scripts tab); load errors don't stop other scripts.
 - `nier.log(...)`/`print`, `nier.get_player()` (snapshot table, incl. `action_state`/`action_substate`: 0/1 idle, 2 moving, 3 running, 16/20 light/heavy attack, 18 evade;
-  stats `character`/`model_id`/`hp`/`hp_max`/`level`/`max_level`/`exp`/`money`, `weapon_set` + `weapons[set].light/heavy` item ids, `pod` + `pod_programs.A/B/C`), `nier.player.set_hp/set_money/set_pod_program/set_weapon/set_invincible(seconds)/set_flashlight` (game thread; a weapon shows up at the next pause: calling the PlayerCreateWeapons anchor directly crashed the game), `nier.player.set_god_mode/god_mode` (any thread; same switch as the Player tab, kept by an on_update tick; get_player also has `flashlight`/`invincible`/`god_mode`), `nier.player.get_target()` (locked-on Entity; get_player has `lock_on`/`target`), `nier.on_damage(fn(victim, attacker|nil, amount, hp))` (src/core/DamageHooks: mid hooks EnemyDamage/PlayerDamage/PlayerDamageDirect/PlayerDamageBerserk; the game applies damage on WORKER threads, so events are queued and delivered on the game thread; attacker = hit info +0x68 for enemies, Pl0000+0x103A0 for player hits, nil for berserk drain / direct damage), `entity:set_hp` (any character; the player's real hp is Pl0000+0x10668, +0x858 is a per-frame copy), `nier.get_player_entity()`, `nier.get_entities([class])`,
+  stats `character`/`model_id`/`hp`/`hp_max`/`level`/`max_level`/`exp`/`money`, `weapon_set` + `weapons[set].light/heavy` item ids, `pod` + `pod_programs.A/B/C`), `nier.player.set_hp/set_money/set_pod_program/set_weapon/set_invincible(seconds)/set_flashlight` (game thread; a weapon shows up at the next pause: calling the PlayerCreateWeapons anchor directly crashed the game), `nier.player.set_god_mode/god_mode` (any thread; same switch as the Player tab, kept by an on_update tick; get_player also has `flashlight`/`invincible`/`god_mode`), `nier.player.get_target()` (locked-on Entity; get_player has `lock_on`/`target`), `nier.on_damage(fn(victim, attacker|nil, amount, hp))` (src/core/DamageHooks: mid hooks EnemyDamage/PlayerDamage/PlayerDamageDirect/PlayerDamageBerserk; the game applies damage on WORKER threads, so events are queued and delivered on the game thread; attacker = hit info +0x68 for enemies, Pl0000+0x103A0 for player hits, nil for berserk drain / direct damage), `entity:set_hp` (any character; the player's real hp is Pl0000+0x10668, +0x858 is a per-frame copy), `entity:set_invincible(seconds)`/`invincible()` (Pl0000 timer +0x10364 written directly: the game's setEventMuteki only writes a fixed 300 frames; EmBase via the game's EmBase.setMutekiTimer, timer +0x5F28), `entity:set_position` (sdk::set_model_position: Pl0000 = the game's teleport Pl0000.setPosResetHap, others = experimental cModel write), `nier.get_player_entity()`, `nier.get_entities([class])`,
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
-  `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder).
+  `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder),
+  `nier.config.load(name, defaults)/save(name, table)/path(name)` (src/api/lua/ConfigBindings: `nierframework/<name>.cfg`,
+  key=value, nested tables as dotted keys; load only fills keys present in the table, typed like their default).
+- Framework code calls a game function by name with `sdk::script::call_by_name` / `call_int` (catalog; checks thread,
+  class, args; SEH). Lua bindings share `api/lua/LuaUtil.hpp` (require_game_thread, require_finite, vec3_table).
 - `nier.pod` (src/sdk/Pod, src/core/PodHooks): `get([pod])` (A/B/C, nil = active: entity, position, firing), `get_entity`,
   `set_control(on)` (game thread: the game's Pod move mode, player steers the Pod with the movement keys, character hidden;
-  off = endPodMoveMode + Behavior.onTrans, which shows it again), `control()`, `fire(on)`/`firing()` (virtual fire button
-  OR-ed in after the ControllerUpdate anchor; attack/jump/evade bits alone did nothing, they need the press buffer),
+  off = endPodMoveMode + Behavior.onTrans, which shows it again), `control()`,
   `set_position(x,y,z)`/`clear_position()` (written right after the PodMove anchor, no jitter), `status()`.
 - `nier.player.hold(button[, down])` / `release_all` / `held` (virtual buttons light/heavy/jump/evade/pod_fire/pod_program:
   held bit every frame, first frame also the pressed bit + press-buffer slot controller+0x770+i*4, which actions read)
@@ -117,7 +120,8 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `block_movement(on)` / `movement_blocked()` (erase the movement input, controller+0x794; AI setRunTarget still works).
   Do NOT use Pl0000.setInputIgnore with virtual buttons: the game erases held bits after our hook while it is active.
   Cleared on script reload.
-- `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/status` (any thread; focus = world point the camera orbits instead of the character, game rotation/distance kept): offset applied by the CameraUpdate hook
+- `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/status` (any thread; focus = world point the camera orbits instead of the character, game rotation/distance kept;
+  offsets are per script and combined in CameraBindings (scales multiply, shoulder/height add), focus belongs to the last script that set it): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
@@ -171,7 +175,7 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
 - `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
   on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
-  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp. API version 1.3.
+  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible. API version 1.4.
 - Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
   the plugin failed (shown in the Plugins tab).
 - Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).
