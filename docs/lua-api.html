@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NierFramework Lua API</title>
+<style>
+  :root {
+    --bg: #d8d3bd; --panel: #cdc8b0; --card: #e4dfca; --ink: #45423a; --muted: #6f6a5c; --line: #b5af96;
+    --accent: #8c3b2e; --code-bg: #3e3b33; --code-ink: #e8e3cf; --game: #8c3b2e; --any: #4f6b45; --ui: #3f5a7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--accent); }
+  header { padding: 28px 40px 18px; border-bottom: 2px solid var(--line); }
+  header h1 { margin: 0; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; font-size: 22px; }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 900px; }
+  .layout { display: grid; grid-template-columns: 230px 1fr; min-height: calc(100vh - 100px); }
+  nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 18px 16px;
+        border-right: 2px solid var(--line); background: var(--panel); }
+  nav input { width: 100%; padding: 7px 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+              font: inherit; margin-bottom: 12px; }
+  nav a { display: block; padding: 4px 6px; text-decoration: none; color: var(--ink); }
+  nav a:hover { background: var(--card); }
+  nav .sub { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 12px 0 4px; }
+  main { padding: 10px 40px 60px; max-width: 1100px; }
+  section { margin-top: 34px; }
+  section > h2 { font-size: 18px; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid var(--line);
+                 padding-bottom: 6px; margin-bottom: 6px; }
+  section > p.lead { color: var(--muted); margin: 0 0 14px; }
+  .fn { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); padding: 12px 16px;
+        margin: 10px 0; }
+  .fn.game { border-left-color: var(--game); } .fn.any { border-left-color: var(--any); } .fn.ui { border-left-color: var(--ui); }
+  .sig { font: 600 14px/1.4 Consolas, "Cascadia Mono", monospace; }
+  .tag { display: inline-block; font: 600 11px/1 "Segoe UI", sans-serif; padding: 3px 6px; margin-left: 8px;
+         color: #fff; vertical-align: 2px; letter-spacing: .04em; }
+  .tag.game { background: var(--game); } .tag.any { background: var(--any); } .tag.ui { background: var(--ui); }
+  .tag.exp { background: #8a7a3a; }
+  .what { margin: 6px 0 4px; }
+  .uses { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .uses b { color: var(--ink); font-weight: 600; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 10px 12px; overflow-x: auto; margin: 8px 0 0;
+        font: 13px/1.45 Consolas, "Cascadia Mono", monospace; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; background: var(--panel); padding: 1px 4px; }
+  pre code { background: none; padding: 0; }
+  .kw { color: #e0a96d; } .str { color: #a9c98a; } .com { color: #9a9483; } .num { color: #d4b8e8; }
+  .legend span { margin-right: 14px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; background: var(--card); }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); font-weight: 600; }
+  .hidden { display: none; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } nav { position: static; max-height: none; } main { padding: 10px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>NierFramework &mdash; Lua API</h1>
+  <p>Everything a mod can do from a <code>.lua</code> file, grouped by module. Each entry: what it does, which thread it
+  runs on, how to call it, and what you could build with it.</p>
+</header>
+<div class="layout">
+<nav>
+  <input id="filter" placeholder="Filter functions..." autocomplete="off">
+  <div class="sub">Start</div>
+  <a href="#quickstart">Quick start</a>
+  <a href="#threads">Threads (read this)</a>
+  <div class="sub">Modules</div>
+  <a href="#callbacks">Callbacks</a>
+  <a href="#player">Player</a>
+  <a href="#input">Input &amp; virtual buttons</a>
+  <a href="#combat">Combat</a>
+  <a href="#entities">Entities</a>
+  <a href="#pod">Pod</a>
+  <a href="#camera">Camera</a>
+  <a href="#game">Game state</a>
+  <a href="#script">Game functions</a>
+  <a href="#ui">UI (ImGui)</a>
+  <a href="#utils">Utilities</a>
+  <div class="sub">More</div>
+  <a href="#recipes">Recipes</a>
+  <a href="#values">Value reference</a>
+</nav>
+<main>
+
+<section id="quickstart">
+  <h2>Quick start</h2>
+  <p class="lead">A mod is a Lua file in <code>nierframework/autorun/</code> (next to <code>NieRAutomata.exe</code>).
+  Every file there loads at startup in alphabetical order. Press <b>Insert</b> in game for the menu; <b>Scripts &gt;
+  Reload scripts</b> reloads them after you edit.</p>
+<pre><code><span class="com">-- nierframework/autorun/hello.lua</span>
+nier.log(<span class="str">"hello from my mod"</span>)          <span class="com">-- goes to nierframework/log.txt</span>
+
+nier.on_update(<span class="kw">function</span>()               <span class="com">-- every game tick, on the game thread</span>
+    <span class="kw">local</span> p = nier.get_player()
+    <span class="kw">if</span> p <span class="kw">and</span> p.hp &lt; <span class="num">100</span> <span class="kw">then</span>
+        nier.player.set_hp(p.hp_max)          <span class="com">-- never die</span>
+    <span class="kw">end</span>
+<span class="kw">end</span>)
+
+nier.on_draw_ui(<span class="kw">function</span>()              <span class="com">-- your section in the Scripts tab</span>
+    imgui.text(<span class="str">"Hello!"</span>)
+<span class="kw">end</span>)</code></pre>
+  <p class="uses">A callback that throws an error is disabled (shown in the Scripts tab) and the others keep running.
+  Scripts are trusted like native plugins: <code>io</code> and <code>os</code> are available.</p>
+</section>
+
+<section id="threads">
+  <h2>Threads</h2>
+  <p class="lead">The game updates on one thread and draws on another. The tag on every function says where it may run.</p>
+  <p class="legend"><span class="tag any">ANY</span> anywhere &nbsp; <span class="tag game">GAME</span> only inside
+  <code>nier.on_update</code> (and the events delivered there) &nbsp; <span class="tag ui">UI</span> only inside
+  <code>nier.on_draw_ui</code> &nbsp; <span class="tag exp">EXPERIMENTAL</span></p>
+  <p class="uses">Typical pattern: the UI or a key press sets a flag, <code>on_update</code> does the game work.
+  Calling a <span class="tag game">GAME</span> function elsewhere raises a Lua error instead of crashing the game.</p>
+<pre><code><span class="kw">local</span> heal_requested = <span class="kw">false</span>
+nier.on_draw_ui(<span class="kw">function</span>()
+    <span class="kw">if</span> imgui.button(<span class="str">"Heal"</span>) <span class="kw">then</span> heal_requested = <span class="kw">true</span> <span class="kw">end</span>
+<span class="kw">end</span>)
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">if</span> heal_requested <span class="kw">then</span>
+        heal_requested = <span class="kw">false</span>
+        nier.player.set_hp(<span class="num">99999</span>)          <span class="com">-- clamped to hp_max</span>
+    <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre>
+</section>
+
+<section id="callbacks">
+  <h2>Callbacks</h2>
+  <p class="lead">Register functions the framework calls for you. You can register as many as you want.</p>
+
+  <div class="fn game"><div class="sig">nier.on_update(fn())<span class="tag game">GAME</span></div>
+    <div class="what">Every game tick. The place to read hp, call game functions and change the game.</div>
+    <div class="uses"><b>Use for:</b> cheats, AI, timers, anything that changes the game.</div></div>
+
+  <div class="fn any"><div class="sig">nier.on_frame(fn())<span class="tag any">RENDER</span></div>
+    <div class="what">Every rendered frame (render thread), before the menu is drawn.</div>
+    <div class="uses"><b>Use for:</b> smooth per-frame math that doesn't touch game functions.</div></div>
+
+  <div class="fn ui"><div class="sig">nier.on_draw_ui(fn())<span class="tag ui">UI</span></div>
+    <div class="what">Draws your mod's section in the Scripts tab of the menu. Only place where <code>imgui.*</code> works.</div>
+    <div class="uses"><b>Use for:</b> settings, buttons, debug readouts.</div></div>
+
+  <div class="fn any"><div class="sig">nier.on_input(fn(msg, wparam, lparam))<span class="tag any">RENDER</span></div>
+    <div class="what">Every keyboard/mouse window message (<code>WM_KEYDOWN</code> = 0x100, <code>WM_KEYUP</code> = 0x101;
+    <code>wparam</code> = virtual-key code). Only while the framework menu is closed. Mouse clicks may not arrive
+    (the game reads the mouse with raw input): for game actions use <code>nier.player.buttons()</code>.</div>
+<pre><code>nier.on_input(<span class="kw">function</span>(msg, key)
+    <span class="kw">if</span> msg == <span class="num">0x100</span> <span class="kw">and</span> key == <span class="num">0x47</span> <span class="kw">then</span> toggle = <span class="kw">true</span> <span class="kw">end</span>   <span class="com">-- G pressed</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> hotkeys, toggles, custom controls.</div></div>
+
+  <div class="fn game"><div class="sig">nier.on_entity_spawn(fn(entity)) &nbsp;/&nbsp; nier.on_entity_destroy(fn(handle))<span class="tag game">GAME</span></div>
+    <div class="what">Something was created / removed (enemies, NPCs, the player, the Pods...).</div>
+    <div class="uses"><b>Use for:</b> buff every enemy that spawns, count kills, track bosses.</div></div>
+
+  <div class="fn game"><div class="sig">nier.on_damage(fn(victim, attacker, amount, hp))<span class="tag game">GAME</span></div>
+    <div class="what">Damage applied to anyone. <code>victim</code>/<code>attacker</code> are Entities (attacker is nil for
+    non-hit damage such as A2's berserk drain), <code>hp</code> = victim hp right after the hit.</div>
+<pre><code>nier.on_damage(<span class="kw">function</span>(victim, attacker, amount, hp)
+    <span class="kw">if</span> hp == <span class="num">0</span> <span class="kw">then</span> nier.log(victim:get_class(), <span class="str">"died"</span>) <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> damage numbers, kill counters, lifesteal, "one-hit" challenge modes, combo meters.</div></div>
+</section>
+
+<section id="player">
+  <h2>Player</h2>
+  <p class="lead">The character you control (2B, 9S or A2).</p>
+
+  <div class="fn any"><div class="sig">nier.get_player() &rarr; table | nil<span class="tag any">ANY</span></div>
+    <div class="what">Snapshot: <code>position {x,y,z}</code>, <code>facing</code>, <code>character</code> ("2B"/"9S"/"A2"),
+    <code>hp</code>, <code>hp_max</code>, <code>level</code>, <code>exp</code>, <code>money</code>, <code>action_state</code>,
+    <code>weapon_set</code>, <code>weapons</code>, <code>pod</code>, <code>pod_programs</code>, <code>lock_on</code>,
+    <code>target</code>, <code>god_mode</code>, <code>flashlight</code>... nil in menus / loading.</div>
+<pre><code><span class="kw">local</span> p = nier.get_player()
+<span class="kw">if</span> p <span class="kw">then</span> nier.log(p.character, p.hp, p.position.x) <span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> HUDs, conditions ("if running...", "if low hp..."), saving positions.</div></div>
+
+  <div class="fn game"><div class="sig">nier.player.set_hp(hp) &middot; set_money(g)<span class="tag game">GAME</span></div>
+    <div class="what">Sets HP (clamped to 0..hp_max) / money.</div>
+    <div class="uses"><b>Use for:</b> healing items, survival modes, economy mods.</div></div>
+
+  <div class="fn any"><div class="sig">nier.player.set_god_mode(on) &middot; god_mode()<span class="tag any">ANY</span></div>
+    <div class="what">No damage taken while on (same switch as the Player tab).</div>
+    <div class="uses"><b>Use for:</b> exploration / photo mods, testing.</div></div>
+
+  <div class="fn game"><div class="sig">nier.player.set_invincible(seconds)<span class="tag game">GAME</span></div>
+    <div class="what">The game's own invincibility timer (0 ends it).</div>
+    <div class="uses"><b>Use for:</b> i-frames after a custom dodge, respawn protection.</div></div>
+
+  <div class="fn game"><div class="sig">nier.player.set_flashlight(on)<span class="tag game">GAME</span></div>
+    <div class="what">Turns the flashlight on/off like the game does.</div></div>
+
+  <div class="fn game"><div class="sig">nier.player.set_weapon(set, "light"|"heavy", id|nil)<span class="tag game">GAME</span></div>
+    <div class="what">Equips a weapon (item id) in a slot. It shows up at the next pause / menu close.</div>
+    <div class="uses"><b>Use for:</b> loadout swappers, randomizers.</div></div>
+
+  <div class="fn game"><div class="sig">nier.player.set_pod_program("A"|"B"|"C", id)<span class="tag game">GAME</span></div>
+    <div class="what">Changes a Pod's program (0 = none, 1..24). Applies immediately.</div>
+    <div class="uses"><b>Use for:</b> program randomizer, per-situation program swap.</div></div>
+
+  <div class="fn any"><div class="sig">nier.player.get_target() &rarr; Entity | nil<span class="tag any">ANY</span></div>
+    <div class="what">The enemy you are locked on.</div>
+    <div class="uses"><b>Use for:</b> target HUD, "pacify target", focus camera on the target.</div></div>
+
+  <div class="fn any"><div class="sig">nier.get_player_entity() &rarr; Entity | nil<span class="tag any">ANY</span></div>
+    <div class="what">The player as an Entity, to call game functions on it (<code>e:call</code>).</div></div>
+</section>
+
+<section id="input">
+  <h2>Input &amp; virtual buttons</h2>
+  <p class="lead">Press buttons for the player, block the real ones, and read what the player is pressing.
+  Button names: <code>"light"</code>, <code>"heavy"</code>, <code>"jump"</code>, <code>"evade"</code>,
+  <code>"pod_fire"</code>, <code>"pod_program"</code>. Everything is cleared when scripts reload.</p>
+
+  <div class="fn any"><div class="sig">nier.player.hold(button[, down = true]) &middot; release_all() &middot; held()<span class="tag any">ANY</span></div>
+    <div class="what">The game sees the button held until you release it (the first frame counts as a press).</div>
+<pre><code>nier.player.hold(<span class="str">"light"</span>)            <span class="com">-- start a light attack</span>
+nier.player.hold(<span class="str">"light"</span>, <span class="kw">false</span>)     <span class="com">-- release (a few ticks later)</span></code></pre>
+    <div class="uses"><b>Use for:</b> combo macros, accessibility (one key = a sequence), bots / AI companions,
+    auto-fire, automated testing, "Twitch plays".</div></div>
+
+  <div class="fn any"><div class="sig">nier.player.block_buttons(on) &middot; buttons_blocked()<span class="tag any">ANY</span></div>
+    <div class="what">The game ignores the player's real buttons while on (virtual buttons still work). Movement is
+    separate: see <code>block_movement</code>.</div>
+    <div class="uses"><b>Use for:</b> remapping, challenge runs ("no jump", "no evade"), locking the player during a
+    custom scene, giving the controls to something else (Pod, drone).</div></div>
+
+  <div class="fn any"><div class="sig">nier.player.block_movement(on) &middot; movement_blocked()<span class="tag any">ANY</span></div>
+    <div class="what">The game ignores the player's movement (stick / WASD) while on. AI movement such as
+    <code>Pl0000.setRunTarget</code> still works, and so do virtual buttons. Prefer it to the game's
+    <code>Pl0000.setInputIgnore</code>, which also erases virtual buttons.</div>
+    <div class="uses"><b>Use for:</b> taking the character's control away (drone / Pod pilot, cutscenes, AI takeover)
+    while she keeps moving by script.</div></div>
+
+  <div class="fn any"><div class="sig">nier.player.buttons() &rarr; { names }<span class="tag any">ANY</span></div>
+    <div class="what">The buttons the player really holds (their own key / pad bindings), also while blocked.</div>
+<pre><code><span class="com">-- remap: while blocked, the attack button fires the Pod</span>
+<span class="kw">local</span> attack = <span class="kw">false</span>
+<span class="kw">for</span> _, b <span class="kw">in</span> ipairs(nier.player.buttons()) <span class="kw">do</span> attack = attack <span class="kw">or</span> b == <span class="str">"light"</span> <span class="kw">end</span>
+nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
+    <div class="uses"><b>Use for:</b> remapping that follows the user's bindings, gamepad-friendly mods.</div></div>
+</section>
+
+<section id="combat">
+  <h2>Combat</h2>
+  <p class="lead">See also <a href="#callbacks">nier.on_damage</a> and <a href="#player">get_target</a>.</p>
+
+  <div class="fn game"><div class="sig">entity:set_hp(hp) &middot; entity:get_hp() &middot; entity:get_hp_max()<span class="tag game">GAME</span></div>
+    <div class="what">Read / write any character's HP (enemies too).</div>
+    <div class="uses"><b>Use for:</b> one-hit kills, boss HP scaling, "enemies heal" hard mode.</div></div>
+
+  <div class="fn any"><div class="sig">nier.get_entities("EmBase")<span class="tag any">ANY</span></div>
+    <div class="what">All enemies (every enemy class derives from <code>EmBase</code>).</div>
+<pre><code><span class="kw">for</span> _, e <span class="kw">in</span> ipairs(nier.get_entities(<span class="str">"EmBase"</span>)) <span class="kw">do</span>
+    <span class="kw">local</span> x, y, z = e:get_position()
+<span class="kw">end</span></code></pre>
+    <div class="uses"><b>Use for:</b> radar, nearest-enemy logic, area damage, AI targets.</div></div>
+
+  <div class="fn game"><div class="sig">enemy:call("EmBase.changeNPC") / ("EmBase.changeEnemy")<span class="tag game">GAME</span></div>
+    <div class="what">Makes an enemy peaceful / hostile again (game functions, validated in game).</div>
+    <div class="uses"><b>Use for:</b> pacifist mods, "recruit" enemies, safe zones.</div></div>
+</section>
+
+<section id="entities">
+  <h2>Entities</h2>
+  <p class="lead">An Entity only holds a handle: every method re-checks it, and returns nil once the entity is gone,
+  so keeping one around is safe.</p>
+
+  <div class="fn any"><div class="sig">nier.get_entities([class]) &middot; nier.get_entity(handle)<span class="tag any">ANY</span></div>
+    <div class="what">List all entities (optionally only a class and its subclasses) / one by handle.</div></div>
+
+  <div class="fn any"><div class="sig">e.handle &middot; e:is_valid() &middot; e:get_name() &middot; e:get_class() &middot; e:is_a(class)<span class="tag any">ANY</span></div>
+    <div class="what">Identity: handle number, still alive?, internal name, C++ class (e.g. "Pl0000", "Em1000").</div></div>
+
+  <div class="fn any"><div class="sig">e:get_position() &rarr; x, y, z &middot; e:get_facing() &middot; e:get_health_field()<span class="tag any">ANY</span></div>
+    <div class="what">Position (three numbers, not a table), yaw in radians, raw HP field (no game call).</div></div>
+
+  <div class="fn game"><div class="sig">e:set_position(x, y, z)<span class="tag game">GAME</span><span class="tag exp">EXPERIMENTAL</span></div>
+    <div class="what">Teleports an entity.</div>
+    <div class="uses"><b>Use for:</b> teleports, "pull enemies", fly mods.</div></div>
+</section>
+
+<section id="pod">
+  <h2>Pod</h2>
+  <p class="lead">The support unit. "A"/"B"/"C" = the three Pods; nil = the active one.</p>
+
+  <div class="fn any"><div class="sig">nier.pod.get([pod]) &rarr; { pod, active, entity, position, firing } | nil<span class="tag any">ANY</span></div>
+    <div class="what">Which Pod, where it is, whether it is firing.</div></div>
+
+  <div class="fn any"><div class="sig">nier.pod.set_position(x, y, z) &middot; clear_position() &middot; position_overridden()<span class="tag any">ANY</span></div>
+    <div class="what">Keeps the active Pod at a world position every frame (applied right after the game moves it,
+    no jitter) until cleared.</div>
+<pre><code><span class="com">-- Pod orbiting above the player</span>
+<span class="kw">local</span> a = <span class="num">0</span>
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">local</span> p = nier.get_player(); <span class="kw">if not</span> p <span class="kw">then return end</span>
+    a = a + <span class="num">0.03</span>
+    nier.pod.set_position(p.position.x + math.cos(a) * <span class="num">3</span>, p.position.y + <span class="num">3</span>, p.position.z + math.sin(a) * <span class="num">3</span>)
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> Pod drone / pilot mods, cosmetic Pod placement (shoulder Pod), Pod formations.</div></div>
+
+  <div class="fn any"><div class="sig">nier.pod.fire(on) &middot; firing()<span class="tag any">ANY</span></div>
+    <div class="what">Shortcut for <code>nier.player.hold("pod_fire", on)</code>.</div>
+    <div class="uses"><b>Use for:</b> auto-fire, turret mods.</div></div>
+
+  <div class="fn game"><div class="sig">nier.pod.set_control(on) &middot; control()<span class="tag game">GAME</span></div>
+    <div class="what">The game's own story "Pod move mode": you steer the Pod with the movement keys, the character
+    is hidden and frozen. Off shows the character again. Ground-level only.</div></div>
+
+  <div class="fn any"><div class="sig">nier.pod.status()<span class="tag any">ANY</span></div>
+    <div class="what">Hook diagnostics: { controller_hook, pod_hook, pod_moves, pod_overrides }.</div></div>
+</section>
+
+<section id="camera">
+  <h2>Camera</h2>
+  <p class="lead">Applied after the game computes the camera, only in normal gameplay (paused in menus, loading,
+  cutscenes and special camera modes). Cleared on script reload. The mouse / stick keep rotating the camera.</p>
+
+  <div class="fn any"><div class="sig">nier.camera.get() &rarr; { position, target, distance, desired_distance, pitch, yaw, mode } | nil<span class="tag any">ANY</span></div>
+    <div class="what">What the game computed this frame.</div>
+    <div class="uses"><b>Use for:</b> camera-relative movement (forward = target &minus; position).</div></div>
+
+  <div class="fn any"><div class="sig">nier.camera.set_offset(distance_scale, shoulder, height[, shift_target]) &middot; clear_offset()<span class="tag any">ANY</span></div>
+    <div class="what">Closer / farther (1 = game distance), sideways (meters), up/down (meters).</div>
+<pre><code>nier.camera.set_offset(<span class="num">0.7</span>, <span class="num">0.4</span>, <span class="num">-0.2</span>)   <span class="com">-- closer, over the right shoulder</span></code></pre>
+    <div class="uses"><b>Use for:</b> over-the-shoulder cameras, combat zoom, cinematic presets.</div></div>
+
+  <div class="fn any"><div class="sig">nier.camera.set_focus(x, y, z) &middot; clear_focus()<span class="tag any">ANY</span></div>
+    <div class="what">The camera orbits this world point instead of the character (game rotation and distance kept;
+    the offset applies on top).</div>
+<pre><code><span class="kw">local</span> t = nier.player.get_target()
+<span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_focus(t:get_position()) <span class="kw">end</span>   <span class="com">-- look at the locked enemy</span></code></pre>
+    <div class="uses"><b>Use for:</b> drone / spectator cameras, kill cam, boss intros, photo mode, following an NPC.</div></div>
+
+  <div class="fn any"><div class="sig">nier.camera.status()<span class="tag any">ANY</span></div>
+    <div class="what">"active", "paused: &lt;reason&gt;", "idle", "overridden by the Camera tab" or "unavailable".</div></div>
+</section>
+
+<section id="game">
+  <h2>Game state</h2>
+
+  <div class="fn any"><div class="sig">nier.game.is_loading() &middot; is_paused()<span class="tag any">ANY</span></div>
+    <div class="what">Loading screen / pause menu open (the game also pauses when it loses focus).</div>
+    <div class="uses"><b>Use for:</b> stopping your logic during loads and pauses.</div></div>
+
+  <div class="fn game"><div class="sig">nier.game.set_speed(x) &middot; get_speed()<span class="tag game">GAME</span></div>
+    <div class="what">Character speed (player and enemies), 1.0 = normal, 0.05..4.0. Not the camera / world.</div>
+    <div class="uses"><b>Use for:</b> slow-motion, "bullet time" on perfect dodge, speedrun practice.</div></div>
+
+  <div class="fn any"><div class="sig">nier.game.flag(group, bit) &middot; flags(group) &middot; set_flag(group, bit, on)<span class="tag any">ANY</span></div>
+    <div class="what">The game's own flag words (groups "STA", "STP", "GAME", "DISP"). <code>set_flag</code> is GAME only.
+    Known: <code>nier.game.known</code> (STP 176 = loading, GAME 24 = talking).</div>
+    <div class="uses"><b>Use for:</b> detecting game situations, quest-like conditions.</div></div>
+</section>
+
+<section id="script">
+  <h2>Game functions</h2>
+  <p class="lead">The game has a registry of 869 named functions ("Class.function"). You can call the ones that
+  belong to an entity: this is the most powerful part of the API. Browse them in the <b>Functions</b> tab.</p>
+
+  <div class="fn any"><div class="sig">nier.script.list([filter]) &middot; nier.script.get(name)<span class="tag any">ANY</span></div>
+    <div class="what">Find functions and their signature (argument types, return type, whether Lua can call it).</div>
+<pre><code><span class="kw">for</span> _, f <span class="kw">in</span> ipairs(nier.script.list(<span class="str">"Pl0000.set"</span>)) <span class="kw">do</span> nier.log(f.signature) <span class="kw">end</span></code></pre></div>
+
+  <div class="fn game"><div class="sig">e:call(name, ...) &rarr; result<span class="tag game">GAME</span></div>
+    <div class="what">Calls a game function on an entity. Arguments: integers, numbers, booleans, and vectors as
+    <code>{x, y, z}</code>. Checked against the real signature; a crash inside is caught and reported.</div>
+<pre><code><span class="kw">local</span> me = nier.get_player_entity()
+me:call(<span class="str">"Pl0000.setRunTarget"</span>, { x, y, z })       <span class="com">-- run to a point (AI movement)</span>
+me:call(<span class="str">"Pl0000.clearRunTarget"</span>)
+me:call(<span class="str">"Behavior.onTrans"</span>)                     <span class="com">-- show the character</span></code></pre>
+    <div class="uses"><b>Use for:</b> AI movement (walk / run / turn to a point), animations, talking, hiding /
+    showing characters, everything the game's own scripts do.</div></div>
+
+  <table>
+    <tr><th>Validated in game</th><th>Effect</th></tr>
+    <tr><td><code>Pl0000.setRunTarget({x,y,z})</code> / <code>setWalkTarget</code> / <code>clearRunTarget</code></td><td>The character runs / walks to a point by herself</td></tr>
+    <tr><td><code>Pl0000.setInputIgnore(seconds)</code></td><td>The character ignores the player's input (also erases virtual buttons: prefer nier.player.block_movement)</td></tr>
+    <tr><td><code>Pl0000.onFlashLight</code> / <code>offFlashLight</code></td><td>Flashlight</td></tr>
+    <tr><td><code>EmBase.changeNPC</code> / <code>changeEnemy</code></td><td>Enemy becomes peaceful / hostile</td></tr>
+    <tr><td><code>EmBase.setNpcScare</code>, <code>EmBase.onDmgScared</code></td><td>Enemy gets scared (now / when hit)</td></tr>
+    <tr><td><code>Behavior.onTrans</code> / <code>offTrans</code></td><td>Show / hide an object</td></tr>
+    <tr><td><code>Pl0000.startPodMoveMode</code> / <code>endPodMoveMode</code></td><td>Story Pod mode (see nier.pod.set_control)</td></tr>
+  </table>
+</section>
+
+<section id="ui">
+  <h2>UI (ImGui)</h2>
+  <p class="lead">Only inside <code>nier.on_draw_ui</code>. Each script gets its own ID scope, so labels don't clash
+  between mods.</p>
+  <div class="fn ui"><div class="sig">imgui.text(s) &middot; text_colored(s, r, g, b[, a]) &middot; separator() &middot; same_line()<span class="tag ui">UI</span></div></div>
+  <div class="fn ui"><div class="sig">imgui.button(label) &rarr; clicked &middot; collapsing_header(label) &rarr; open<span class="tag ui">UI</span></div></div>
+  <div class="fn ui"><div class="sig">imgui.checkbox(label, value) &rarr; changed, value<span class="tag ui">UI</span></div></div>
+  <div class="fn ui"><div class="sig">imgui.slider_float(label, value, min, max) &rarr; changed, value<span class="tag ui">UI</span></div></div>
+  <div class="fn ui"><div class="sig">imgui.input_text(label, text) &rarr; changed, text<span class="tag ui">UI</span></div>
+<pre><code>nier.on_draw_ui(<span class="kw">function</span>()
+    <span class="kw">if not</span> imgui.collapsing_header(<span class="str">"My Mod"</span>) <span class="kw">then return end</span>
+    <span class="kw">local</span> changed, v = imgui.slider_float(<span class="str">"Speed"</span>, settings.speed, <span class="num">1</span>, <span class="num">30</span>)
+    <span class="kw">if</span> changed <span class="kw">then</span> settings.speed = v <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre></div>
+</section>
+
+<section id="utils">
+  <h2>Utilities</h2>
+  <div class="fn any"><div class="sig">nier.log(...) / print(...)<span class="tag any">ANY</span></div>
+    <div class="what">Writes to <code>nierframework/log.txt</code>.</div></div>
+  <div class="fn any"><div class="sig">nier.time() &rarr; seconds<span class="tag any">ANY</span></div>
+    <div class="what">Monotonic clock (fractional seconds) for timers, speeds and blends.</div></div>
+  <div class="fn any"><div class="sig">nier.data_dir() &rarr; path<span class="tag any">ANY</span></div>
+    <div class="what">Absolute path of the <code>nierframework</code> folder. Use it for your files (the working
+    directory is not the game folder).</div>
+<pre><code><span class="kw">local</span> f = io.open(nier.data_dir() .. <span class="str">"/my_mod.cfg"</span>, <span class="str">"w"</span>)</code></pre></div>
+  <div class="fn any"><div class="sig">nier.is_game_thread()<span class="tag any">ANY</span></div>
+    <div class="what">True inside game-thread callbacks.</div></div>
+</section>
+
+<section id="recipes">
+  <h2>Recipes</h2>
+
+  <div class="fn"><div class="sig">Companion that follows a point</div>
+<pre><code>nier.on_update(<span class="kw">function</span>()
+    <span class="kw">local</span> me, pod = nier.get_player_entity(), nier.pod.get()
+    <span class="kw">if</span> me <span class="kw">and</span> pod <span class="kw">then</span>
+        me:call(<span class="str">"Pl0000.setRunTarget"</span>, { pod.position.x, pod.position.y, pod.position.z })
+    <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre></div>
+
+  <div class="fn"><div class="sig">Combo macro on one key (H = light, light, heavy)</div>
+<pre><code><span class="kw">local</span> steps, t = {}, <span class="num">0</span>
+nier.on_input(<span class="kw">function</span>(msg, key)
+    <span class="kw">if</span> msg == <span class="num">0x100</span> <span class="kw">and</span> key == <span class="num">0x48</span> <span class="kw">then</span> steps = { <span class="str">"light"</span>, <span class="str">"light"</span>, <span class="str">"heavy"</span> } <span class="kw">end</span>
+<span class="kw">end</span>)
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">if</span> #steps == <span class="num">0</span> <span class="kw">or</span> nier.time() &lt; t <span class="kw">then return end</span>
+    nier.player.release_all()
+    nier.player.hold(table.remove(steps, <span class="num">1</span>))
+    t = nier.time() + <span class="num">0.35</span>
+<span class="kw">end</span>)</code></pre></div>
+
+  <div class="fn"><div class="sig">Kill cam: look at the last enemy you killed for 2 seconds</div>
+<pre><code><span class="kw">local</span> until_t = <span class="num">0</span>
+nier.on_damage(<span class="kw">function</span>(victim, attacker, amount, hp)
+    <span class="kw">if</span> hp == <span class="num">0</span> <span class="kw">and</span> victim:is_a(<span class="str">"EmBase"</span>) <span class="kw">then</span>
+        nier.camera.set_focus(victim:get_position()); until_t = nier.time() + <span class="num">2</span>
+    <span class="kw">end</span>
+<span class="kw">end</span>)
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">if</span> until_t > <span class="num">0</span> <span class="kw">and</span> nier.time() > until_t <span class="kw">then</span> nier.camera.clear_focus(); until_t = <span class="num">0</span> <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre></div>
+
+  <div class="fn"><div class="sig">Challenge: no evading</div>
+<pre><code><span class="com">-- the evade button does nothing; everything else still works through remapping</span>
+nier.player.block_buttons(<span class="kw">true</span>)
+nier.on_update(<span class="kw">function</span>()
+    <span class="kw">local</span> real = {}
+    <span class="kw">for</span> _, b <span class="kw">in</span> ipairs(nier.player.buttons()) <span class="kw">do</span> real[b] = <span class="kw">true</span> <span class="kw">end</span>
+    <span class="kw">for</span> _, b <span class="kw">in</span> ipairs({ <span class="str">"light"</span>, <span class="str">"heavy"</span>, <span class="str">"jump"</span>, <span class="str">"pod_fire"</span>, <span class="str">"pod_program"</span> }) <span class="kw">do</span>
+        nier.player.hold(b, real[b] == <span class="kw">true</span>)
+    <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre></div>
+</section>
+
+<section id="values">
+  <h2>Value reference</h2>
+  <table>
+    <tr><th>Field</th><th>Values</th></tr>
+    <tr><td><code>get_player().action_state</code></td><td>0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack</td></tr>
+    <tr><td><code>get_player().character</code></td><td>"2B", "9S", "A2", "unknown"</td></tr>
+    <tr><td><code>get_player().pod</code></td><td>"A", "B", "C" (active Pod)</td></tr>
+    <tr><td>Pod program ids</td><td>0 none, 1..24 (1 = Laser, 13 = Mirage, 24 = Scanner)</td></tr>
+    <tr><td>Common virtual-key codes</td><td>A..Z = 0x41..0x5A, 0..9 = 0x30..0x39, Space 0x20, Ctrl 0x11, Shift 0x10, F1..F12 = 0x70..0x7B</td></tr>
+  </table>
+  <p class="uses">Native plugins (C/C++ DLLs) have their own API: <code>include/nierframework/API.h</code>.</p>
+</section>
+
+</main>
+</div>
+<script>
+  // Filter: hides function cards whose text doesn't match, and sections left empty.
+  const input = document.getElementById('filter');
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    document.querySelectorAll('section').forEach(sec => {
+      const cards = sec.querySelectorAll('.fn');
+      let any = false;
+      cards.forEach(c => {
+        const show = !q || c.textContent.toLowerCase().includes(q);
+        c.classList.toggle('hidden', !show);
+        any = any || show;
+      });
+      sec.classList.toggle('hidden', q && cards.length > 0 && !any);
+    });
+  });
+</script>
+</body>
+</html>

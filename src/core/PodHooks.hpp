@@ -3,16 +3,15 @@
 #include <cstdint>
 
 namespace nierfw::core::pod {
-// Virtual buttons and Pod position override, applied from two inline hooks:
+// Virtual buttons, button blocking and Pod position override, applied from two inline hooks:
 //  - addresses::controller_update: after the game rebuilds the player's button words from the pad, the virtual buttons
 //    are OR-ed in (held every frame while on, "pressed" only on the first frame), so the game acts as if they were held;
 //  - addresses::pod_move: after the game moves the active Pod, its position is replaced by the override (the Pod update
 //    rebuilds the transform right after, so the model follows without jitter).
 // Both are kept until changed; scripts' state is cleared on "Reload scripts" (release_all / clear_position).
 
-// Bits of offsets::Pl0000::held_flags (validated live, see sdk/Offsets.hpp). Only BUTTON_POD_FIRE works as a virtual
-// button: the attacks / jump / evade also read the buffered press times (controller +0x770..), so held bits alone did
-// nothing in game (2026-12-03). TODO(reversing): the press buffer.
+// Bits of offsets::Pl0000::held_flags (validated live, see sdk/Offsets.hpp). A virtual press sets the held bit every
+// frame, and on the first frame the pressed bit plus its press-buffer slot (what attacks / jump / evade read).
 enum Button : uint32_t {
     BUTTON_LIGHT = 0x1,
     BUTTON_HEAVY = 0x2,
@@ -27,6 +26,20 @@ inline constexpr uint32_t BUTTON_ALL = BUTTON_LIGHT | BUTTON_HEAVY | BUTTON_JUMP
 void hold(uint32_t buttons, bool down);
 void release_all();
 uint32_t held();
+
+// Any thread. While on, the player's real buttons are erased right after the game reads them (virtual buttons still
+// go through). Movement (stick / WASD) is not affected: see set_block_movement.
+void set_block_buttons(bool on);
+bool block_buttons();
+// Any thread. While on, the player's movement input (stick / WASD) is erased after the controller update, like the
+// game's Pl0000.setInputIgnore but without erasing virtual buttons. AI movement (setRunTarget) still works.
+void set_block_movement(bool on);
+bool block_movement();
+
+// Buttons the player really held on the last controller update of the controlled character (read before blocking /
+// virtual buttons), BUTTON_* bits.
+// Any thread. Lets a script remap buttons while they are blocked.
+uint32_t real_buttons();
 
 // Any thread. World position of the active Pod while set.
 void set_position(float x, float y, float z);

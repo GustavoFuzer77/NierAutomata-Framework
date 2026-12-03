@@ -45,10 +45,20 @@ inline constexpr uint32_t controller = 0xCA0;                   // CharacterCont
 // held_flags/pressed_flags validated on 0x6AC89519 (2026-12-03, live recording, one button at a time): bits 0x1 light
 // attack, 0x2 heavy attack, 0x4 jump, 0x80 evade, 0x40 Pod fire, 0x10 Pod program. pressed_flags only has the bit on
 // the frame it went down (lock-on 0x400 and 0x100 were seen pressed-only: TODO(reversing) confirm which buttons).
+// Bits 0x8 and 0x20 exist (buffer slots 3 and 5) but were not seen in the recording.
 // Rebuilt from the pad every frame by addresses::controller_update.
 inline constexpr uint32_t held_flags = controller + 0x738;      // uint32
 inline constexpr uint32_t pressed_flags = controller + 0x73C;   // uint32
+// NierFramework reversing (2026-12-03, controller update +0x52A790): on a press of button bit i (0..7) the game sets
+// pressed_flags bit i AND press_buffer[i] = buffer_frames (constant 20 written at the end of the update). Actions read
+// the buffer, which is why setting held/pressed bits alone did nothing for attacks/jump/evade. The update zeroes
+// held_flags .. controller+0x76F every frame before rebuilding them.
+inline constexpr uint32_t press_buffer = controller + 0x770;    // int32[8]
+inline constexpr uint32_t buffer_frames = controller + 0x790;   // int32 (20)
 inline constexpr uint32_t buttons = controller + 0x770;         // uint32[8]
+// Movement input. NierFramework reversing (2026-12-03): Pl0000.setInputIgnore makes the player update (+0x430D48) zero
+// held_flags..controller+0x76F AND this qword (speed + the next float), AFTER the controller update: that is why it
+// stops movement but also erases virtual held buttons. Zeroing it ourselves after the controller update stops movement.
 inline constexpr uint32_t speed = controller + 0x794;           // float
 inline constexpr uint32_t controller_facing = controller + 0x79C; // float
 // NierFramework reversing (build 0x6AC89519, 2026-12-01): read by the getter +0x493AE0 (mov eax,[rcx+0x670])

@@ -16,6 +16,9 @@
 namespace nierfw::core::pod {
 namespace {
 std::atomic<uint32_t> g_held{0};
+std::atomic<bool> g_block{false};
+std::atomic<bool> g_block_move{false};
+std::atomic<uint32_t> g_real{0};
 uint32_t g_applied{0}; // virtual buttons applied last frame (controller hook only)
 
 std::mutex g_pos_mutex;
@@ -31,22 +34,44 @@ std::atomic<uint64_t> g_pod_overrides{0};
 uintptr_t controller_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
     const auto result = g_controller_hook->original<decltype(&controller_update_hook)>()(self, a2, a3, a4);
 
+    namespace off = sdk::offsets::Pl0000;
     const uint32_t virt = g_held.load(std::memory_order_relaxed) & BUTTON_ALL;
-    if (virt == 0 && g_applied == 0) {
-        return result;
-    }
+    const bool block = g_block.load(std::memory_order_relaxed);
+    const bool block_move = g_block_move.load(std::memory_order_relaxed);
     // Only the controlled character's controller (the same function runs for other characters).
     const auto player = sdk::Player::get();
-    if (!player || self != player->behavior() + sdk::offsets::Pl0000::controller) {
+    if (!player || self != player->behavior() + off::controller) {
         return result;
     }
     const auto pl = player->behavior();
+    g_real.store(mem::safe_read<uint32_t>(pl + off::held_flags).value_or(0) & BUTTON_ALL, std::memory_order_relaxed);
+
+    if (block) {
+        // Held + pressed bits and the press buffer (the words between them are left alone: unknown, they may carry
+        // what AI movement such as setRunTarget feeds the controller).
+        static constexpr uint8_t zeros[off::buffer_frames - off::press_buffer]{};
+        mem::safe_write<uint32_t>(pl + off::held_flags, 0);
+        mem::safe_write<uint32_t>(pl + off::pressed_flags, 0);
+        mem::safe_copy(reinterpret_cast<void*>(pl + off::press_buffer), zeros, sizeof(zeros));
+    }
+
+    if (block_move) {
+        mem::safe_write<uint64_t>(pl + off::speed, 0); // speed + the next float, as the game's input-ignore does
+    }
+
     if (virt != 0) {
-        const auto held = mem::safe_read<uint32_t>(pl + sdk::offsets::Pl0000::held_flags);
-        const auto pressed = mem::safe_read<uint32_t>(pl + sdk::offsets::Pl0000::pressed_flags);
+        const auto held = mem::safe_read<uint32_t>(pl + off::held_flags);
+        const auto pressed = mem::safe_read<uint32_t>(pl + off::pressed_flags);
+        const int32_t frames = mem::safe_read<int32_t>(pl + off::buffer_frames).value_or(20);
         if (held && pressed) {
-            mem::safe_write<uint32_t>(pl + sdk::offsets::Pl0000::held_flags, *held | virt);
-            mem::safe_write<uint32_t>(pl + sdk::offsets::Pl0000::pressed_flags, *pressed | (virt & ~g_applied));
+            const uint32_t rising = virt & ~g_applied;
+            mem::safe_write<uint32_t>(pl + off::held_flags, *held | virt);
+            mem::safe_write<uint32_t>(pl + off::pressed_flags, *pressed | rising);
+            for (uint32_t i = 0; i < 8; ++i) {
+                if (rising & (1u << i)) {
+                    mem::safe_write<int32_t>(pl + off::press_buffer + i * 4, frames > 0 ? frames : 20);
+                }
+            }
         }
     }
     g_applied = virt;
@@ -101,6 +126,26 @@ void release_all() {
 
 uint32_t held() {
     return g_held.load();
+}
+
+void set_block_buttons(bool on) {
+    g_block.store(on);
+}
+
+bool block_buttons() {
+    return g_block.load();
+}
+
+void set_block_movement(bool on) {
+    g_block_move.store(on);
+}
+
+bool block_movement() {
+    return g_block_move.load();
+}
+
+uint32_t real_buttons() {
+    return g_real.load();
 }
 
 void set_position(float x, float y, float z) {

@@ -52,6 +52,11 @@
 --   nier.pod.control()             true/false, nil without a player
 --   nier.pod.fire(on) / firing()   hold the Pod fire button (virtual) until fire(false)
 --   nier.pod.set_position(x, y, z) / clear_position()   keep the active Pod at a world position (every frame)
+--   nier.player.hold(button[, down]) virtual button ("light", "heavy", "jump", "evade", "pod_fire", "pod_program")
+--                                  held until released; nier.player.release_all(), nier.player.held()
+--   nier.player.block_buttons(on)  the game ignores the player's real buttons (not movement) while on
+--   nier.player.block_movement(on) the game ignores the player's movement (stick / WASD) while on
+--   nier.player.buttons()          names of the buttons the player really holds (also while blocked)
 --
 -- Camera (any thread; see the Camera Tweaks mod):
 --   nier.camera.get()              snapshot { position, target, distance, desired_distance, pitch, yaw, mode } or nil

@@ -12,6 +12,25 @@ namespace nierfw::lua {
 namespace {
 constexpr const char* POD_NAMES[] = {"A", "B", "C"};
 
+struct ButtonName {
+    const char* name;
+    uint32_t bit;
+};
+constexpr ButtonName BUTTONS[] = {
+    {"light", core::pod::BUTTON_LIGHT},       {"heavy", core::pod::BUTTON_HEAVY},
+    {"jump", core::pod::BUTTON_JUMP},         {"evade", core::pod::BUTTON_EVADE},
+    {"pod_fire", core::pod::BUTTON_POD_FIRE}, {"pod_program", core::pod::BUTTON_POD_PROGRAM},
+};
+
+uint32_t button_bit(const std::string& name) {
+    for (const auto& b : BUTTONS) {
+        if (name == b.name) {
+            return b.bit;
+        }
+    }
+    throw sol::error{"unknown button \"" + name + "\" (light, heavy, jump, evade, pod_fire, pod_program)"};
+}
+
 int pod_index(const sol::optional<std::string>& name) {
     if (!name) {
         return -1; // active
@@ -82,6 +101,45 @@ void bind_pod(sol::state& lua, sol::table nier) {
     pod["firing"] = [] { return (core::pod::held() & core::pod::BUTTON_POD_FIRE) != 0; };
     pod["position_overridden"] = [] { return core::pod::position_overridden(); };
     // Hook status: { controller_hook, pod_hook, pod_moves, pod_overrides }
+    // Virtual buttons of the controlled character (nier.player.*), any thread: the game sees them held on top of the
+    // real pad until released (first frame = a press, with its input buffer). block_buttons erases the player's real
+    // buttons (not movement) while on; virtual buttons still go through. Both are cleared on script reload.
+    sol::table player = nier["player"];
+    player["hold"] = [](const std::string& button, sol::optional<bool> down) {
+        core::pod::hold(button_bit(button), down.value_or(true));
+    };
+    player["release_all"] = [] { core::pod::release_all(); };
+    player["held"] = [](sol::this_state ts) {
+        sol::state_view lua{ts};
+        auto t = lua.create_table();
+        const auto held = core::pod::held();
+        int i = 1;
+        for (const auto& b : BUTTONS) {
+            if (held & b.bit) {
+                t[i++] = b.name;
+            }
+        }
+        return t;
+    };
+    // Names of the buttons the player really holds (game bindings, keyboard or pad), also while they are blocked.
+    player["buttons"] = [](sol::this_state ts) {
+        sol::state_view lua{ts};
+        auto t = lua.create_table();
+        const auto real = core::pod::real_buttons();
+        int i = 1;
+        for (const auto& b : BUTTONS) {
+            if (real & b.bit) {
+                t[i++] = b.name;
+            }
+        }
+        return t;
+    };
+    player["block_buttons"] = [](bool on) { core::pod::set_block_buttons(on); };
+    player["buttons_blocked"] = [] { return core::pod::block_buttons(); };
+    // Erases the player's movement input (stick / WASD) while on; AI movement (Pl0000.setRunTarget) still works.
+    player["block_movement"] = [](bool on) { core::pod::set_block_movement(on); };
+    player["movement_blocked"] = [] { return core::pod::block_movement(); };
+
     pod["status"] = [](sol::this_state ts) {
         sol::state_view lua{ts};
         const auto s = core::pod::stats();

@@ -110,6 +110,13 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   off = endPodMoveMode + Behavior.onTrans, which shows it again), `control()`, `fire(on)`/`firing()` (virtual fire button
   OR-ed in after the ControllerUpdate anchor; attack/jump/evade bits alone did nothing, they need the press buffer),
   `set_position(x,y,z)`/`clear_position()` (written right after the PodMove anchor, no jitter), `status()`.
+- `nier.player.hold(button[, down])` / `release_all` / `held` (virtual buttons light/heavy/jump/evade/pod_fire/pod_program:
+  held bit every frame, first frame also the pressed bit + press-buffer slot controller+0x770+i*4, which actions read)
+  `buttons()` (what the player really holds, read before blocking: remap while blocked),
+  `block_buttons(on)` / `buttons_blocked()` (erase the player's real buttons after ControllerUpdate) and
+  `block_movement(on)` / `movement_blocked()` (erase the movement input, controller+0x794; AI setRunTarget still works).
+  Do NOT use Pl0000.setInputIgnore with virtual buttons: the game erases held bits after our hook while it is active.
+  Cleared on script reload.
 - `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/status` (any thread; focus = world point the camera orbits instead of the character, game rotation/distance kept): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
@@ -130,6 +137,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   errors out outside `nier.on_draw_ui`. Each script's UI is wrapped in `PushID(script name)`.
 - Libraries: base, package, coroutine, string, table, math, utf8, os, io (scripts are trusted like plugins).
 - Example (full API reference in its header): `examples/lua/example.lua` (not deployed; loaded by the smoke test).
+- Modder-facing reference: `docs/lua-api.html` (modules, threads, examples, use cases). Update it with every Lua API change.
 
 ## Game thread (src/core/GameThread, EventBus)
 

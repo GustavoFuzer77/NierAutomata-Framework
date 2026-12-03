@@ -119,6 +119,8 @@ void ScriptRunner::unload_all() {
     core::camera::clear_script_offset(); // a reloaded script must set it again
     core::camera::clear_script_focus();
     core::pod::release_all();
+    core::pod::set_block_buttons(false);
+    core::pod::set_block_movement(false);
     core::pod::clear_position();
     g_rt.reset(); // destroys callbacks before the state that owns them (member order)
     m_scripts.clear();

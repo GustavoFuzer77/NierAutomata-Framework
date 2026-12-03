@@ -27,6 +27,18 @@ nier.on_update(function()
         nier.pod.set_position(1, 2, 3)
         local overridden = nier.pod.position_overridden()
         nier.pod.clear_position()
+        nier.player.hold("jump")
+        nier.player.hold("light", true)
+        nier.player.hold("light", false)
+        nier.player.block_buttons(true)
+        local held, blocked = table.concat(nier.player.held(), ","), nier.player.buttons_blocked()
+        nier.player.block_buttons(false)
+        nier.player.block_movement(true)
+        local move_blocked = nier.player.movement_blocked()
+        nier.player.block_movement(false)
+        nier.player.release_all()
+        nier.log("SMOKETEST buttons =", held, blocked, nier.player.buttons_blocked(), #nier.player.held(),
+            not pcall(nier.player.hold, "dance"), #nier.player.buttons(), move_blocked, nier.player.movement_blocked())
         nier.log("SMOKETEST pod =", nier.pod.get(), nier.pod.get_entity("B"), nier.pod.control(), nier.pod.set_control(true),
             firing, nier.pod.firing(), overridden, nier.pod.position_overridden(), not pcall(nier.pod.get, "D"))
         -- No player -> false; god mode is just a switch (any thread).
