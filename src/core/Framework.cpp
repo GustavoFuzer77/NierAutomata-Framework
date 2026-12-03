@@ -8,6 +8,7 @@
 #include "AnchorResolver.hpp"
 #include "Config.hpp"
 #include "CameraHook.hpp"
+#include "DamageHooks.hpp"
 #include "GameThread.hpp"
 #include "InputHooks.hpp"
 #include "Log.hpp"
@@ -96,6 +97,7 @@ void Framework::late_init() {
     // Game-thread hooks (GameUpdate / EntitySpawn) need resolved anchors.
     core::game_thread::install_hooks();
     core::EventBus::get().on_update([] { sdk::tick_god_mode(); }); // Player tab "God mode"
+    core::damage::install_hooks();
 
     // Experimental camera hook (Camera tab).
     core::camera::install_hook();

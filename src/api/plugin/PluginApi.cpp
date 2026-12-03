@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cstring>
+#include <deque>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 
 #include <imgui.h>
 #include <spdlog/spdlog.h>
@@ -115,8 +118,56 @@ NierFWCallbackId api_on_entity_spawn(NierFWEntityCallback cb, void* user) {
 NierFWCallbackId api_on_entity_destroy(NierFWEntityCallback cb, void* user) {
     return register_entity("on_entity_destroy", [](auto fn) { return EventBus::get().on_entity_destroy(std::move(fn)); }, cb, user);
 }
+// on_damage: the game applies damage on worker threads, so each registration queues the events (on_damage
+// subscription) and delivers them on the game thread (on_update subscription). The id handed to the plugin is the
+// on_update one; g_paired maps it to the on_damage one so remove_callback drops both.
+struct DamageRegistration {
+    EventBus::Id update_id{};
+    EventBus::Id damage_id{};
+    std::mutex mutex{};
+    std::deque<NierFWDamageEvent> queue{};
+};
+std::mutex g_paired_mutex{};
+std::unordered_map<EventBus::Id, EventBus::Id> g_paired{};
+constexpr size_t MAX_QUEUED_DAMAGE = 1024;
+
 void api_remove_callback(NierFWCallbackId id) {
     EventBus::get().remove(id);
+    std::scoped_lock _{g_paired_mutex};
+    if (const auto it = g_paired.find(id); it != g_paired.end()) {
+        EventBus::get().remove(it->second);
+        g_paired.erase(it);
+    }
+}
+
+NierFWCallbackId api_on_damage(NierFWDamageCallback cb, void* user) {
+    if (cb == nullptr) {
+        return 0;
+    }
+    auto reg = std::make_shared<DamageRegistration>();
+    reg->damage_id = EventBus::get().on_damage([reg](const core::DamageEvent& e) {
+        std::scoped_lock _{reg->mutex};
+        if (reg->queue.size() < MAX_QUEUED_DAMAGE) {
+            reg->queue.push_back(NierFWDamageEvent{e.victim, e.attacker, e.amount, e.hp});
+        }
+    });
+    reg->update_id = EventBus::get().on_update([cb, user, reg] {
+        std::deque<NierFWDamageEvent> events{};
+        {
+            std::scoped_lock _{reg->mutex};
+            events.swap(reg->queue);
+        }
+        for (const auto& e : events) {
+            if (!invoke(cb, &e, user)) {
+                report_crash("on_damage", reg->update_id);
+                api_remove_callback(reg->update_id);
+                return;
+            }
+        }
+    });
+    std::scoped_lock _{g_paired_mutex};
+    g_paired[reg->update_id] = reg->damage_id;
+    return reg->update_id;
 }
 
 bool api_is_game_thread() {
@@ -326,6 +377,16 @@ int32_t api_player_get_flashlight() {
     return on ? (*on ? 1 : 0) : -1;
 }
 
+uint32_t api_player_get_target() {
+    const auto player = sdk::Player::get();
+    return player ? player->target().value_or(0) : 0;
+}
+
+bool api_entity_set_hp(uint32_t handle, int32_t hp) {
+    const auto behavior = behavior_of(handle);
+    return behavior && sdk::set_character_hp(*behavior, hp); // checks the game thread and the class
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -359,6 +420,9 @@ const NierFWFunctions g_functions{
     .player_set_invincible = &api_player_set_invincible,
     .player_set_flashlight = &api_player_set_flashlight,
     .player_get_flashlight = &api_player_get_flashlight,
+    .on_damage = &api_on_damage,
+    .player_get_target = &api_player_get_target,
+    .entity_set_hp = &api_entity_set_hp,
 };
 } // namespace
 

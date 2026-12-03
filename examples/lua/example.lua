@@ -25,7 +25,13 @@
 --   nier.player.set_invincible(seconds)       game thread; the game's own invincibility timer (0 ends it)
 --   nier.player.set_flashlight(on)            game thread; through the game's onFlashLight / offFlashLight
 --   nier.player.set_god_mode(on), nier.player.god_mode()   any thread; the Player tab "God mode" switch
---                                  (get_player() also has flashlight, invincible, god_mode)
+--                                  (get_player() also has flashlight, invincible, god_mode, lock_on, target)
+--   nier.player.get_target()       Entity the player has locked on, or nil (any thread)
+--   nier.on_damage(fn(victim, attacker, amount, hp))   game thread (queued; the game applies damage on worker threads).
+--                                  victim/attacker are Entity (attacker nil if unknown: always nil when the player is
+--                                  hit, for now); hp = victim hp right after the hit
+--   entity:set_hp(hp)              game thread; any character (enemies too), clamped to 0..hp_max
+--   Enemies: nier.get_entities("EmBase"); their hp: entity:get_hp() / get_hp_max() (game thread) or get_health_field()
 --                                  (action_state: 0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack,
 --                                   18 evade, 20 heavy attack; other values not mapped yet)
 --   nier.get_player_entity()       Entity or nil

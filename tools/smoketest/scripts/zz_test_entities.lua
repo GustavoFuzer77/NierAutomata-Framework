@@ -17,6 +17,9 @@ nier.on_update(function()
         -- No game: anchors missing -> false; bad arguments -> Lua error.
         nier.log("SMOKETEST equipment setters on game thread =", nier.player.set_pod_program("C", 1),
             nier.player.set_weapon(2, "heavy", nil))
+        -- Combat: no player -> no target; on_damage registers (no events without the game).
+        nier.on_damage(function() end)
+        nier.log("SMOKETEST combat =", nier.player.get_target(), type(nier.on_damage))
         -- No player -> false; god mode is just a switch (any thread).
         nier.player.set_god_mode(true)
         local god_on = nier.player.god_mode()

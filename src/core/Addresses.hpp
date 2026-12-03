@@ -29,6 +29,9 @@ inline core::Anchor* entity_spawn{};       // Entity*(void* this, const EntitySp
 inline core::Anchor* entity_spawn_this{};  // global object passed as `this` to entity_spawn
 inline core::Anchor* entity_terminate{};   // void(Entity*) -- mid-hooked for on_entity_destroy
 inline core::Anchor* camera_update{};      // void(cCameraGame* this) -- cCameraGame vtable slot 2, per-frame update
+inline core::Anchor* enemy_damage{};  // mid-hook site: `sub [rdi+0x858], ebx` (rdi victim, ebx damage, [rbp+0x68] attacker)
+inline core::Anchor* player_damage{}; // mid-hook site: `sub [rbx+0x10668], edi` (rbx victim, edi damage), hits
+inline core::Anchor* player_damage_direct{}; // same instruction in the direct-damage function (+0x4FE150)
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
 
 // VTables (MSVC RTTI) used to identify object types at runtime

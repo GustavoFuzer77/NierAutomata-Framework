@@ -41,8 +41,13 @@ public:
     std::optional<int32_t> pod() const;        // active Pod: 0 = A, 1 = B, 2 = C
     Character character() const;
 
-    // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max.
+    // Game thread only (callers check core::game_thread::is_game_thread()). Clamped to 0..hp_max. Writes the real hp
+    // (Pl0000::health_real) and its per-frame copy (BehaviorAppBase::health).
     bool set_hp(int32_t hp) const;
+
+    // Lock-on: whether a target is locked, and its entity handle (nullopt when not locked or the target is gone).
+    bool locked_on() const;
+    std::optional<uint32_t> target() const;
 
     // Invincibility: the game's own timer (frames, counts down; > 0 = no damage). Any thread to read.
     std::optional<float> invincible_frames() const;
@@ -94,6 +99,10 @@ std::optional<PodPrograms> pod_programs();
 bool set_pod_program(int pod, int32_t program_id);              // pod: 0 = A, 1 = B, 2 = C
 bool set_weapon(int set, int slot, int32_t weapon_id);          // set 0/1, slot 0 = light / 1 = heavy, -1 = empty
 bool is_known_weapon(int32_t weapon_id);
+
+// Sets the hp of any character behavior (BehaviorAppBase: enemies, NPCs, the player), clamped to 0..hp_max. For a
+// Pl0000 it also writes the real value (Pl0000::health_real). Game thread only (false elsewhere or if not a character).
+bool set_character_hp(uintptr_t behavior, int32_t hp);
 
 // God mode: while on, the player's invincibility timer is kept topped up every game tick (tick_god_mode, called from
 // the game thread by the framework). Any thread can toggle it; it survives character changes and loads.

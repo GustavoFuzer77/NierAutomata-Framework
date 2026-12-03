@@ -27,6 +27,15 @@ bool invoke(NierFWEntityCallback cb, uint32_t handle, void* user) noexcept {
     }
 }
 
+bool invoke(NierFWDamageCallback cb, const NierFWDamageEvent* e, void* user) noexcept {
+    __try {
+        cb(e, user);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 bool invoke_initialize(NierFWPluginInitializeFn fn, const NierFWPluginInitParam* param, bool* result) noexcept {
     __try {
         *result = fn(param);

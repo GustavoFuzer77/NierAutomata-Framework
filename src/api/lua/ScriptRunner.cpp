@@ -13,6 +13,7 @@
 #include "core/EventBus.hpp"
 #include "core/GameThread.hpp"
 #include "core/Paths.hpp"
+#include "sdk/EntityList.hpp"
 
 #include "ScriptRunner.hpp"
 
@@ -39,6 +40,7 @@ struct EntityEvent {
 std::mutex g_events_mutex{};
 std::deque<EntityEvent> g_entity_events{};
 std::deque<core::InputEvent> g_input_events{};
+std::deque<core::DamageEvent> g_damage_events{};
 constexpr size_t MAX_QUEUED_EVENTS = 4096;
 
 // Runs every enabled callback; a callback that errors is disabled and its script is flagged.
@@ -109,6 +111,7 @@ void ScriptRunner::subscribe_events() {
     bus.on_entity_spawn([](uint32_t handle, uintptr_t) { push_bounded(g_entity_events, EntityEvent{true, handle}); });
     bus.on_entity_destroy([](uint32_t handle, uintptr_t) { push_bounded(g_entity_events, EntityEvent{false, handle}); });
     bus.on_input([](const core::InputEvent& e) { push_bounded(g_input_events, e); });
+    bus.on_damage([](const core::DamageEvent& e) { push_bounded(g_damage_events, e); });
 }
 
 void ScriptRunner::unload_all() {
@@ -172,6 +175,12 @@ void ScriptRunner::deliver_entity_events() {
         } else {
             run_callbacks(g_rt->callbacks.on_entity_destroy, m_scripts, "on_entity_destroy", false, e.handle);
         }
+    }
+    for (const auto& e : take(g_damage_events)) {
+        sol::object attacker = e.attacker != 0 && sdk::EntityList::get_by_handle(e.attacker)
+                                   ? sol::make_object(g_rt->state, LuaEntity{e.attacker})
+                                   : sol::make_object(g_rt->state, sol::lua_nil);
+        run_callbacks(g_rt->callbacks.on_damage, m_scripts, "on_damage", false, LuaEntity{e.victim}, attacker, e.amount, e.hp);
     }
 }
 
@@ -238,7 +247,7 @@ size_t ScriptRunner::callback_count() const {
         return 0;
     }
     const auto& c = g_rt->callbacks;
-    return c.on_frame.size() + c.on_draw_ui.size() + c.on_update.size() + c.on_entity_spawn.size() + c.on_entity_destroy.size() +
+    return c.on_frame.size() + c.on_draw_ui.size() + c.on_update.size() + c.on_entity_spawn.size() + c.on_entity_destroy.size() + c.on_damage.size() +
            c.on_input.size();
 }
 } // namespace nierfw::lua

@@ -78,6 +78,7 @@ $required = @(
     "SMOKETEST equipment setters off-thread ok =\s+false\s+false",
     "SMOKETEST cheats off-thread ok =\s+false\s+false",
     "SMOKETEST cheats on game thread =\s+false\s+false\s+true\s+false",
+    "SMOKETEST combat =\s+nil\s+function",
     "SMOKETEST script.list count =\s+0\s+get =\s+nil",
     "SMOKETEST on_input WM_KEYDOWN A",
     "\[Lua:fly\.lua\] fly\.lua loaded",
@@ -89,7 +90,7 @@ $required = @(
 )
 $required += @(
     "\[Plugin\] Loaded example_plugin\.dll",
-    "\[example_plugin\] initialized \(API 1\.2",
+    "\[example_plugin\] initialized \(API 1\.3",
     "\[example_plugin\] on_update ticks=5 game_thread=1",
     "\[example_plugin\] drew UI",
     "\[Plugin\] Loaded crash_plugin\.dll",

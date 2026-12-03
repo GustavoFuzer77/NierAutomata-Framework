@@ -63,6 +63,10 @@ EventBus::Id EventBus::on_draw_ui(UpdateFn fn) {
     return add(m_draw_ui, std::move(fn));
 }
 
+EventBus::Id EventBus::on_damage(DamageFn fn) {
+    return add(m_damage, std::move(fn));
+}
+
 void EventBus::remove(Id id) {
     std::scoped_lock _{m_mutex};
     const auto erase = [id](auto& list) { std::erase_if(list, [id](const auto& s) { return s.id == id; }); };
@@ -72,6 +76,7 @@ void EventBus::remove(Id id) {
     erase(m_input);
     erase(m_frame);
     erase(m_draw_ui);
+    erase(m_damage);
 }
 
 void EventBus::dispatch_update() {
@@ -96,5 +101,9 @@ void EventBus::dispatch_frame() {
 
 void EventBus::dispatch_draw_ui() {
     dispatch(m_draw_ui, "on_draw_ui");
+}
+
+void EventBus::dispatch_damage(const DamageEvent& e) {
+    dispatch(m_damage, "on_damage", e);
 }
 } // namespace nierfw::core

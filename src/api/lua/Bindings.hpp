@@ -21,6 +21,7 @@ struct CallbackLists {
     std::vector<Callback> on_entity_spawn{};   // game thread (queued), fn(entity)
     std::vector<Callback> on_entity_destroy{}; // game thread (queued), fn(handle)
     std::vector<Callback> on_input{};          // render thread (queued), fn(message, wparam, lparam)
+    std::vector<Callback> on_damage{};         // game thread (queued), fn(victim, attacker|nil, amount, hp)
 };
 
 struct BindingContext {

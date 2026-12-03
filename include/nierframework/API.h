@@ -19,6 +19,7 @@
  *  - on_draw_ui      render thread, inside the "Plugins" tab of the menu (ImGui calls allowed)
  *  - on_update       game thread, once per game tick (game functions like entity_get_hp allowed)
  *  - on_entity_spawn / on_entity_destroy   immediately, on the thread that created/terminated it
+ *  - on_damage       game thread (queued: the game applies damage on worker threads), next game tick
  * A callback that crashes (SEH exception) is removed and logged instead of taking the game down.
  *
  * ImGui: link the same Dear ImGui version NierFramework uses (third_party/imgui) and, in
@@ -37,7 +38,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 2
+#define NIERFW_API_VERSION_MINOR 3
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -87,6 +88,15 @@ typedef uint64_t NierFWCallbackId; /* 0 = registration failed */
 
 typedef void (*NierFWVoidCallback)(void* user);
 typedef void (*NierFWEntityCallback)(uint32_t handle, void* user);
+
+/* API 1.3: damage applied to a character (enemy or player). */
+typedef struct NierFWDamageEvent {
+    uint32_t victim;   /* entity handle */
+    uint32_t attacker; /* entity handle, 0 = unknown (always 0 for damage taken by the player for now) */
+    int32_t amount;    /* hp removed (> 0) */
+    int32_t hp;        /* victim hp right after the hit */
+} NierFWDamageEvent;
+typedef void (*NierFWDamageCallback)(const NierFWDamageEvent* e, void* user);
 
 typedef struct NierFWFunctions {
     uint32_t size; /* sizeof(NierFWFunctions) as compiled into NierFramework */
@@ -139,6 +149,11 @@ typedef struct NierFWFunctions {
     bool (*player_set_invincible)(float seconds); /* game thread; the game's own invincibility timer, 0 ends it */
     bool (*player_set_flashlight)(bool on);  /* game thread; calls the game's onFlashLight / offFlashLight */
     int32_t (*player_get_flashlight)(void);  /* any thread; 1 on, 0 off, -1 no player */
+
+    /* --- Combat (API 1.3; check size before using) --- */
+    NierFWCallbackId (*on_damage)(NierFWDamageCallback cb, void* user); /* remove with remove_callback */
+    uint32_t (*player_get_target)(void);               /* any thread; locked-on target handle, 0 if not locked */
+    bool (*entity_set_hp)(uint32_t handle, int32_t hp); /* game thread; clamped to 0..hp_max (enemies, NPCs, player) */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

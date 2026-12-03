@@ -67,6 +67,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     nier["on_entity_spawn"] = registrar(&CallbackLists::on_entity_spawn);
     nier["on_entity_destroy"] = registrar(&CallbackLists::on_entity_destroy);
     nier["on_input"] = registrar(&CallbackLists::on_input);
+    nier["on_damage"] = registrar(&CallbackLists::on_damage);
 
     bind_entities(lua, nier);
     bind_camera(lua, nier);
@@ -188,6 +189,11 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             t["invincible"] = *v > 0.0f;
         }
         t["god_mode"] = sdk::god_mode();
+        // Lock-on: lock_on = a target is locked; target = its entity handle (nil when not locked).
+        t["lock_on"] = player->locked_on();
+        if (const auto h = player->target()) {
+            t["target"] = *h;
+        }
         return t;
     };
 
@@ -241,6 +247,12 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             throw sol::error{std::format("nier.player.set_weapon: unknown weapon id {}", weapon)};
         }
         return {sdk::set_weapon(set - 1, slot_index, weapon), false};
+    };
+    // Locked-on target as an Entity, or nil (not locked / target gone). Any thread.
+    player_tbl["get_target"] = []() -> sol::optional<LuaEntity> {
+        const auto player = sdk::Player::get();
+        const auto h = player ? player->target() : std::nullopt;
+        return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
     };
     // God mode (same switch as the Player tab): any thread. Keeps the game's invincibility timer topped up.
     player_tbl["set_god_mode"] = [](bool on) { sdk::set_god_mode(on); };

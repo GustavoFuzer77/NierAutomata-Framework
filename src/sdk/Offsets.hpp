@@ -67,6 +67,17 @@ inline constexpr uint32_t pod_switch_count = 0x16CBC;           // int32
 // update (+0x42C7BF) subtracts the frame time while it is > 0; Pl0000.setEventMuteki (+0x4ECB50) writes 300.0
 // (5 s), the respawn code raises it to 60/30. Validated live: 3600.0 written -> no damage taken from enemies.
 inline constexpr uint32_t invincible_timer = 0x10364;           // float
+// NierFramework reversing (build 0x6AC89519, 2026-12-02): the player's REAL hp. The per-frame update copies it into
+// BehaviorAppBase::health (+0x42A516, while [+0x10664] <= 0) and the damage code subtracts from it (+0x434898,
+// live: two hits of 10 and 8). Writing only BehaviorAppBase::health is undone on the next frame.
+inline constexpr uint32_t health_real = 0x10668;                // int32
+// Lock-on, validated live (2026-12-02, lock/unlock 5 times while recording): lock_on 1 = target locked, 0 = free;
+// lock_state 0 none, 1 locking, 2 locked, 3 releasing (10 also exists in the code); target_handle = entity handle
+// of the current/last target (kept after unlocking). State machine in the Pl0000 update (+0x51B212), which also
+// resolves target_handle when it locks (+0x51B394).
+inline constexpr uint32_t lock_on = 0x1AE4;                     // int32 (bool)
+inline constexpr uint32_t lock_state = 0x16C80;                 // int32
+inline constexpr uint32_t target_handle = 0x10A0C;              // uint32 entity handle (0xFFFFFFFF / stale when none)
 inline constexpr uint32_t buddy_handle = 0x1647C;               // uint32 entity handle
 inline constexpr uint32_t run_speed_type = 0x16488;             // uint32 (ERunSpeedType)
 inline constexpr uint32_t shorts_torn = 0x16CE4;                // bool. Live: 1 on A2 (meaning unclear: TODO(reversing))

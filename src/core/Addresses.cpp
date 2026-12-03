@@ -151,6 +151,27 @@ void register_all(core::AnchorResolver& r) {
                                  .via(Strategy::pattern("44 89 BF D8 07 01 00 48 8B CF E8").rip(11))
                                  .via(Strategy::string_ref("NPCWeaponParent", true).function_start());
 
+    // --- Damage (mid-hook sites) -----------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-02), hardware write breakpoints on the hp of an enemy / of
+    // the player while taking hits. Both sites are the instruction that applies the damage; they run on the game's
+    // worker threads.
+    // Enemy: EmBase vtable slot 0x4C0 (+0x66D2F0, shared by every Em* class) does `sub [rdi+0x858], ebx` with
+    // rdi = victim behavior, ebx = damage, rbp = hit info ([rbp+0x68] = attacker handle; live: Pod shot -> player).
+    enemy_damage = &r.add("EnemyDamage", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                       .via(Strategy::pattern("29 9F 58 08 00 00 8B 87 58 08 00 00 8B 8F F8 BC 02 00"))
+                       .via(Strategy::rtti_vtable("class EmBase").add(0x4C0).deref().disasm(400, "29 9F 58 08 00 00"));
+    // Player: Pl0000 vtable slot 0x4B8 (+0x434530) does `sub [rbx+0x10668], edi` (Pl0000::health_real),
+    // rbx = victim behavior, edi = damage. Attacker: TODO(reversing).
+    player_damage = &r.add("PlayerDamage", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::pattern("29 BB 68 06 01 00 8B 83 68 06 01 00 79 0A"))
+                        .via(Strategy::rtti_vtable("class Pl0000").add(0x4B8).deref().disasm(400, "29 BB 68 06 01 00"));
+    // Player, direct damage: void(Pl0000* this, int damage, int) (+0x4FE150, called from 3 places, not a hit) does the
+    // same `sub [rbx+0x10668], edi`. Seen only in the code so far (no live hit recorded on it).
+    // Fallback: its prologue (debug-flag tests on +0x1029B84 bits 14/15) then the same instruction.
+    player_damage_direct = &r.add("PlayerDamageDirect", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                               .via(Strategy::pattern("29 BB 68 06 01 00 8B 83 68 06 01 00 79 0C"))
+                               .via(Strategy::pattern("8B 05 ? ? ? ? 41 8B F0 8B FA 48 8B D9 0F BA E0 0E").disasm(40, "29 BB 68 06 01 00"));
+
     // --- Pod programs -------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-02): int32 programs[3] = program of Pod A, B, C.
     // Live: changing Pod C's program (Scanner -> Laser) changed only +8 (24 -> 1). The code that gives Pod B

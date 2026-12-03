@@ -162,6 +162,15 @@ void bind_entities(sol::state& lua, sol::table nier) {
             return h ? sol::optional<uint32_t>{*h} : sol::nullopt;
         },
 
+        // Sets the hp (clamped to 0..hp_max) of a character (BehaviorAppBase: enemies, NPCs, the player). Game thread only.
+        // For the player it writes the real value too (Pl0000::health_real), like nier.player.set_hp. 0 does not run
+        // the game's death logic by itself: the game notices on its next check.
+        "set_hp", [](const LuaEntity& e, int32_t hp) {
+            require_game_thread("entity:set_hp");
+            const auto r = resolve(e);
+            return r && r->behavior && sdk::set_character_hp(*r->behavior, hp);
+        },
+
         // Game's own getHp / getHpMax (game thread only).
         "get_hp", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHp", {}, ts); },
         "get_hp_max", [](const LuaEntity& e, sol::this_state ts) { return call_script(e, "BehaviorAppBase.getHpMax", {}, ts); },

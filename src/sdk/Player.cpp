@@ -7,6 +7,7 @@
 
 #include "core/Addresses.hpp"
 #include "core/GameThread.hpp"
+#include "Rtti.hpp"
 #include "ScriptCatalog.hpp"
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
@@ -178,12 +179,41 @@ void tick_god_mode() {
 }
 
 bool Player::set_hp(int32_t hp) const {
-    const auto max = hp_max();
+    return set_character_hp(m_behavior, hp);
+}
+
+bool set_character_hp(uintptr_t behavior, int32_t hp) {
+    const auto info = behavior != 0 ? rtti::from_object(behavior) : nullptr;
+    if (!core::game_thread::is_game_thread() || info == nullptr || !rtti::derives_from(*info, "BehaviorAppBase")) {
+        return false;
+    }
+    // Same max as the game's getHpMax: base, plus the player's bonus.
+    auto max = mem::safe_read<int32_t>(behavior + offsets::BehaviorAppBase::health_max);
+    const bool player = rtti::derives_from(*info, "Pl0000");
+    if (max && player) {
+        *max += mem::safe_read<int32_t>(behavior + offsets::Pl0000::health_max_bonus).value_or(0);
+    }
     if (!max || *max <= 0) {
         return false;
     }
     hp = std::clamp(hp, 0, *max);
-    return mem::safe_write<int32_t>(m_behavior + offsets::BehaviorAppBase::health, hp);
+    // Player: the real value too (the per-frame update copies it into health; writing only health is undone).
+    if (player && !mem::safe_write<int32_t>(behavior + offsets::Pl0000::health_real, hp)) {
+        return false;
+    }
+    return mem::safe_write<int32_t>(behavior + offsets::BehaviorAppBase::health, hp);
+}
+
+bool Player::locked_on() const {
+    return mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::lock_on).value_or(0) != 0;
+}
+
+std::optional<uint32_t> Player::target() const {
+    if (!locked_on()) {
+        return std::nullopt;
+    }
+    const auto h = mem::safe_read<uint32_t>(m_behavior + offsets::Pl0000::target_handle);
+    return h && EntityList::get_by_handle(*h) ? h : std::nullopt;
 }
 
 const char* to_string(Character c) {
