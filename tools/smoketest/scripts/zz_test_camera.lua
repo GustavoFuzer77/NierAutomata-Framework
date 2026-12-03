@@ -11,6 +11,9 @@ nier.on_frame(function()
     nier.camera.set_offset(0.5, 0.1, -0.2)
     nier.camera.set_offset(0 / 0, 1e9, -1e9) -- NaN / huge values must be clamped, not crash
     nier.camera.clear_offset()
+    nier.camera.set_focus(1, 2, 3)
+    nier.camera.clear_focus()
+    nier.log("SMOKETEST camera focus bad args rejected =", not pcall(nier.camera.set_focus, 0 / 0, 0, 0))
     local t = nier.time()
     nier.log("SMOKETEST time type =", type(t), "nonneg =", t >= 0)
     -- data_dir must be absolute and writable (scripts can't rely on the working directory).

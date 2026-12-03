@@ -54,6 +54,11 @@ void set_experiment(const Experiment& e);
 void set_script_offset(const Offset& o);
 void clear_script_offset();
 
+// Script focus (any thread): the camera orbits this world point instead of what the game follows (the game's rotation
+// and distance are kept; the script offset still applies on top). Renderer pair only. Cleared when scripts are reloaded.
+void set_script_focus(float x, float y, float z);
+void clear_script_focus();
+
 // Call from the render thread once per frame (updates the call rate).
 void on_present();
 

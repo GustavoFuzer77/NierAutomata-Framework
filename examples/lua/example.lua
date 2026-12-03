@@ -59,6 +59,8 @@
 --                                  applied after every camera update in gameplay (paused in menus,
 --                                  loading, cutscenes and other camera modes); cleared on script reload
 --   nier.camera.clear_offset()
+--   nier.camera.set_focus(x, y, z) orbit this world point instead of the character (game rotation and distance
+--                                  kept, offset applies on top); nier.camera.clear_focus()
 --   nier.camera.status()           "active", "paused: <reason>", "idle", "overridden by the Camera tab", "unavailable"
 --
 -- Game state (any thread):

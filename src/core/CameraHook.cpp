@@ -27,6 +27,8 @@ std::mutex g_exp_mutex{}; // guards g_exp, g_script_offset, g_script_active
 Experiment g_exp{};
 Offset g_script_offset{};
 bool g_script_active{};
+sdk::Vector3f g_script_focus{};
+bool g_focus_active{};
 
 std::atomic<uint64_t> g_calls{0};
 std::atomic<uint32_t> g_tid{0};
@@ -93,13 +95,19 @@ void restore_pair(uintptr_t self, Pair& p) {
 }
 
 // After the game's update: rewrite one (position, target) pair for rendering.
-void apply_pair(uintptr_t self, Pair& p, const Offset& e) {
+void apply_pair(uintptr_t self, Pair& p, const Offset& e, const sdk::Vector3f* focus) {
     sdk::Vector3f pos{}, tgt{};
     if (!read_vec(self + p.pos_off, pos) || !read_vec(self + p.tgt_off, tgt)) {
         return;
     }
     p.state.game_pos = pos;
     p.state.game_tgt = tgt;
+
+    // Focus: move the whole camera so it looks at the focus point from the same direction and distance.
+    if (focus != nullptr) {
+        pos = {focus->x + (pos.x - tgt.x), focus->y + (pos.y - tgt.y), focus->z + (pos.z - tgt.z)};
+        tgt = *focus;
+    }
 
     // Horizontal right vector of the camera (Y is up). Sign not reversed yet: the shoulder slider
     // accepts negative values.
@@ -172,16 +180,20 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
     Source source = Source::None;
     Offset offset{};
     uint32_t copies = 0;
+    bool use_focus = false;
+    sdk::Vector3f focus{};
     {
         std::scoped_lock _{g_exp_mutex};
         if (g_exp.enabled) {
             source = Source::Experiment;
             offset = g_exp.offset;
             copies = g_exp.copies;
-        } else if (g_script_active) {
+        } else if (g_script_active || g_focus_active) {
             source = Source::Script;
-            offset = g_script_offset;
+            offset = g_script_active ? g_script_offset : Offset{};
             copies = COPY_1;
+            use_focus = g_focus_active;
+            focus = g_script_focus;
         }
     }
 
@@ -192,7 +204,7 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
     if (source != Source::None && skip == nullptr) {
         for (auto& p : g_pairs) {
             if (copies & p.mask) {
-                apply_pair(self, p, offset);
+                apply_pair(self, p, offset, use_focus ? &focus : nullptr);
             }
         }
     }
@@ -230,6 +242,17 @@ void set_script_offset(const Offset& o) {
 void clear_script_offset() {
     std::scoped_lock _{g_exp_mutex};
     g_script_active = false;
+}
+
+void set_script_focus(float x, float y, float z) {
+    std::scoped_lock _{g_exp_mutex};
+    g_script_focus = {x, y, z};
+    g_focus_active = true;
+}
+
+void clear_script_focus() {
+    std::scoped_lock _{g_exp_mutex};
+    g_focus_active = false;
 }
 
 const char* to_string(Source s) {

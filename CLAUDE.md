@@ -110,7 +110,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   off = endPodMoveMode + Behavior.onTrans, which shows it again), `control()`, `fire(on)`/`firing()` (virtual fire button
   OR-ed in after the ControllerUpdate anchor; attack/jump/evade bits alone did nothing, they need the press buffer),
   `set_position(x,y,z)`/`clear_position()` (written right after the PodMove anchor, no jitter), `status()`.
-- `nier.camera.get/set_offset/clear_offset/status` (any thread): offset applied by the CameraUpdate hook
+- `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/status` (any thread; focus = world point the camera orbits instead of the character, game rotation/distance kept): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).

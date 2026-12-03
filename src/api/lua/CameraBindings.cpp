@@ -66,6 +66,16 @@ void bind_camera(sol::state& lua, sol::table nier) {
 
     camera["clear_offset"] = [] { core::camera::clear_script_offset(); };
 
+    // nier.camera.set_focus(x, y, z): the camera orbits this world point instead of the character (the game's rotation
+    // and distance are kept; set_offset still applies on top). Same gameplay-only rules as the offset.
+    camera["set_focus"] = [](float x, float y, float z) {
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
+            throw sol::error{"nier.camera.set_focus: coordinates must be finite numbers"};
+        }
+        core::camera::set_script_focus(x, y, z);
+    };
+    camera["clear_focus"] = [] { core::camera::clear_script_focus(); };
+
     // "active", "paused: <reason>", "overridden by the Camera tab", "idle" (no offset) or "unavailable"
     camera["status"] = []() -> std::string {
         const auto s = core::camera::stats();
