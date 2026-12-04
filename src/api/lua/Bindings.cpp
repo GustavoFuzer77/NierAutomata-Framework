@@ -293,6 +293,15 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         const auto player = sdk::Player::get();
         return player && player->set_flashlight(on);
     };
+    // Switch to the AI partner (2B <-> 9S) like the game does. Game thread. partner() = its Entity or nil (any thread).
+    player_tbl["swap"] = []() -> bool {
+        require_game_thread("nier.player.swap");
+        return sdk::swap_player();
+    };
+    player_tbl["partner"] = []() -> sol::optional<LuaEntity> {
+        const auto h = sdk::partner_handle();
+        return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
+    };
     // Outfit: 2B 0..3, 9S / A2 0..1 (1 = DLC outfit, needs the DLC). animate = the menu's change effect. Game thread.
     player_tbl["set_costume"] = [](int costume, sol::optional<bool> animate) -> bool {
         require_game_thread("nier.player.set_costume");

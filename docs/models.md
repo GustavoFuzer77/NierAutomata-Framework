@@ -5,9 +5,10 @@ work. Everything here was read from runtime memory with the framework (`entity:g
 `get_motion()`) and Cheat Engine; no game asset file was opened.
 
 - **Model id**: `cObj+0x5B8` (`sdk::offsets::cObj::model_index`).
-- **Naming**: model id `0x1ABCD` matches the name `plABCD` for every case where both are known
-  (`0x10000` pl0000 2B, `0x10200` pl0200 9S, `0x10010` pl0010 flight unit, `0x11020` Commander with `pl1020_*`
-  motions, `0x12040` / `0x12050` with `pl2040_*` / `pl2050_*` motions). This is an observation, not read from code.
+- **Naming** (from code): the game builds a model's file path with `+0x84AAC0`: `"%s\%s%04x%s"` = prefix, prefix,
+  `id & 0xFFFF`, `.dat` / `.dtt`, the prefix coming from a 12-entry table at `+0xF64980` keyed by `id & 0xFFFF0000`:
+  `0x1` pl, `0x2` em, `0x3` wp, `0x4` et, `0x5` ef, `0x6` es, `0x7` it, `0x9` sc, `0xA` um, `0xC` bg, `0xE` bh, `0xF` ba
+  (`0x11020` = `pl1020`, `0x12021` = `pl2021`, `0xF0150` = `ba0150`). Matches every motion prefix seen live.
 - **Meshes**: a `+` in the game was visible, `-` hidden. Outfits and NPC looks are combinations of meshes of one model
   (see `nier.player.set_costume`).
 - **Motions**: NPCs often reuse another model's motion set (Bunker NPCs play `pl0000_e0xx`, camp members `pl1020_e0xx`).

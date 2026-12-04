@@ -75,6 +75,13 @@ private:
     uintptr_t m_behavior{};
 };
 
+// The AI partner the player can switch to: the Pl0000 whose control type is 1 (buddy). nullopt if there is none.
+std::optional<uint32_t> partner_handle();
+// Switches control to the partner (2B <-> 9S) with the game's own Pl0000.changePlayer, called on the partner, the way
+// the game does it (validated live 2026-12-04: camera, combat and hacking followed). Game thread only. False without a
+// partner or if the call failed.
+bool swap_player();
+
 // Mesh an outfit needs on that character (nullptr = not a valid outfit for it).
 const char* costume_mesh(Character c, int32_t costume);
 

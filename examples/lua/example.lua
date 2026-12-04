@@ -24,6 +24,7 @@
 --                                             weapon shows up at the next pause / menu close)
 --   nier.player.set_invincible(seconds)       game thread; the game's own invincibility timer (0 ends it)
 --   nier.player.set_flashlight(on)            game thread; through the game's onFlashLight / offFlashLight
+--   nier.player.swap() / partner()            game thread: switch to the AI partner (2B <-> 9S), the game's changePlayer
 --   nier.player.set_costume(id[, animate])    game thread; outfit (2B 0..3, 9S/A2 0..1; 1 = DLC), kept across loads
 --   nier.player.set_god_mode(on), nier.player.god_mode()   any thread; the Player tab "God mode" switch
 --                                  (get_player() also has flashlight, invincible, god_mode, lock_on, target)

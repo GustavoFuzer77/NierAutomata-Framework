@@ -205,6 +205,30 @@ bool Player::set_costume(int32_t costume, bool animate) const {
     return seh::call_generic(*addresses::player_set_costume->get(), m_behavior, args.data(), 0, false, &out);
 }
 
+std::optional<uint32_t> partner_handle() {
+    const auto player = EntityList::current_player_handle();
+    std::optional<uint32_t> found{};
+    EntityList::for_each([&](const EntityList::Entry& e) {
+        if (player && e.handle == *player) {
+            return true;
+        }
+        const auto pl = behavior_as<Pl0000>(e.handle);
+        if (pl && mem::safe_read<uint32_t>(pl->address() + offsets::Pl0000::control_type) == 1u) {
+            found = e.handle;
+            return false;
+        }
+        return true;
+    });
+    return found;
+}
+
+bool swap_player() {
+    const auto h = core::game_thread::is_game_thread() ? partner_handle() : std::nullopt;
+    const auto partner = h ? behavior_as<Pl0000>(*h) : std::nullopt;
+    // call_by_name checks the game thread, the object's class and guards the call (SEH).
+    return partner && script::call_by_name("Pl0000.changePlayer", partner->address()).error.empty();
+}
+
 std::optional<bool> Player::flashlight() const {
     const auto v = mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::flashlight);
     return v ? std::optional<bool>{*v > 0} : std::nullopt;

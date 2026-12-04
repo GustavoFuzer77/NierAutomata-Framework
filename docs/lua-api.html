@@ -195,6 +195,13 @@ nier.on_update(<span class="kw">function</span>()
   <div class="fn game"><div class="sig">nier.player.set_flashlight(on)<span class="tag game">GAME</span></div>
     <div class="what">Turns the flashlight on/off like the game does.</div></div>
 
+  <div class="fn game"><div class="sig">nier.player.swap() &middot; nier.player.partner()<span class="tag game">GAME</span></div>
+    <div class="what">Switches control to the AI partner (2B &harr; 9S) through the game's own
+    <code>Pl0000.changePlayer</code>, called on the partner like the game does; camera, combat, Pod and hacking follow.
+    Returns false when there is no partner. <code>partner()</code> (any thread) = the partner's Entity or nil.</div>
+    <pre><code><span class="kw">if</span> nier.player.partner() <span class="kw">then</span> nier.player.swap() <span class="kw">end</span>  <span class="com">-- in nier.on_update</span></code></pre>
+    <div class="uses"><b>Use for:</b> a "switch character" hotkey, co-op style mods.</div></div>
+
   <div class="fn game"><div class="sig">nier.player.set_costume(id[, animate])<span class="tag game">GAME</span></div>
     <div class="what">Changes the outfit through the game's own function, which also keeps it across loads.
     <code>get_player().costume</code> is the current one. Values: 2B <code>0</code> normal, <code>1</code> DLC,
