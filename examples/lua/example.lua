@@ -108,6 +108,7 @@
 --   e:get_motion() -> {name ("pl0000_0009"), time, length, speed, frame, frames, loops} | nil    e:get_motions() -> {...}
 --   game thread: e:play_motion("0100" | 0x100[, blend seconds = 0.2]) (the game's own play-motion function)
 --   e:get_meshes() -> {{name, visible}, ...} (read-only)
+--   e:set_flying(on) (game thread) / e:get_flight_unit() -> ship Entity | nil (flight unit; set_position moves both)
 --   e:get_bones() -> {bone ids}    e:get_bone_position(id) -> x, y, z (world)
 --   e:get_bone(id) -> {id, index, parent, position, axis_x/y/z, local_position, rotation (Euler, radians), scale}
 --   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) (the game's teleport for

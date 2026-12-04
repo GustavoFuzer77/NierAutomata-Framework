@@ -357,6 +357,17 @@ nier.on_frame(<span class="kw">function</span>()
 p:play_motion(<span class="str">"0100"</span>)        <span class="com">-- first hit of the light combo (in nier.on_update)</span></code></pre>
     <div class="uses"><b>Use for:</b> emotes / poses for photo mode, cutscene-like scripts, testing animations.</div></div>
 
+  <div class="fn game"><div class="sig">e:set_flying(on) &middot; e:get_flight_unit() &rarr; Entity | nil<span class="tag game">GAME</span></div>
+    <div class="what">The YoRHa flight unit, for the player or the partner (any <code>Pl0000</code>). <code>set_flying(true)</code>
+    gets on through the game's <code>Pl0000.startPhaseEventFlightUnit</code> (the ship is spawned, also outside the story's
+    flight sections); <code>set_flying(false)</code> gets off (<code>endPhaseEventFlightUnit</code>) and puts the camera back
+    to normal, which the game itself does not do. <code>get_flight_unit()</code> (any thread) = the ship ridden, or nil.
+    While flying, <code>e:set_position</code> moves ship and pilot together. The game keeps the ship on a 2D shooting
+    plane (W = up): free flight = block the movement input and drive the position yourself.</div>
+    <pre><code><span class="kw">local</span> p = nier.get_player_entity()
+p:set_flying(<span class="kw">not</span> p:get_flight_unit())   <span class="com">-- toggle (in nier.on_update)</span></code></pre>
+    <div class="uses"><b>Use for:</b> free flight mods, flying the partner alongside, travel shortcuts.</div></div>
+
   <div class="fn any"><div class="sig">e:get_meshes() &rarr; { {name, visible}, ... }<span class="tag any">ANY</span></div>
     <div class="what">The model's meshes in the game's order (e.g. A2: <code>Hair</code>, <code>Body</code>,
     <code>facial_normal</code>, <code>Cloth</code>, <code>facial_serious</code>, <code>DLC_Body</code>, <code>DLC_Cloth</code>)

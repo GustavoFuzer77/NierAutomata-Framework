@@ -173,6 +173,10 @@ inline constexpr uint32_t flashlight = 0x174B0;                 // int32 (> 0 = 
 // shows all meshes then hides the ones of the other outfits by this value; the game's setter (PlayerSetCostume anchor)
 // writes it. Live: A2 with the DLC outfit = 1, writing 0 switched to her normal outfit at once.
 inline constexpr uint32_t costume = 0x170C4;                    // int32
+// NierFramework reversing (2026-12-04), see sdk/FlightUnit.hpp: handle of the ship being ridden (live = the
+// BehaviorFlightUnit entity) and the shooting camera mode written by setShootingCamQuater/Top/Side/Behind (1..4).
+inline constexpr uint32_t flight_unit = 0x15B64;                // uint32 entity handle
+inline constexpr uint32_t shooting_camera_mode = 0x16A58;       // int32, 0 on foot
 } // namespace Pl0000
 
 // BehaviorFunnel: the Pod. NierFramework reversing, build 0x6AC89519 (2026-12-03, live recording while holding fire).

@@ -10,6 +10,7 @@
 #include "Offsets.hpp"
 #include "Rtti.hpp"
 #include "ScriptCatalog.hpp"
+#include "FlightUnit.hpp"
 #include "SehCall.hpp"
 
 #include "Objects.hpp"
@@ -54,6 +55,9 @@ bool set_model_position(uintptr_t behavior, const Vector3f& pos) {
         return false;
     }
     if (rtti::derives_from(*info, Pl0000::CLASS)) {
+        if (flight::ship_of(behavior)) {
+            return flight::set_position(behavior, pos); // teleporting the pilot alone is undone by its ship
+        }
         const script::Value arg = script::Vec4{pos.x, pos.y, pos.z, 1.0f};
         return script::call_by_name("Pl0000.setPosResetHap", behavior, {&arg, 1}).error.empty();
     }

@@ -7,6 +7,7 @@
 #include "core/Memory.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
+#include "sdk/FlightUnit.hpp"
 #include "sdk/Mesh.hpp"
 #include "sdk/Motion.hpp"
 #include "sdk/Objects.hpp"
@@ -258,6 +259,19 @@ void bind_entities(sol::state& lua, sol::table nier) {
             }
             const auto r = resolve(e);
             return r && sdk::motion::play(r->entity.address(), number, seconds);
+        },
+
+        // Flight unit (Pl0000 only): the ship it rides (Entity or nil, any thread); get on / off (game thread, the game's
+        // start/endPhaseEventFlightUnit; off also resets the ship camera mode). While flying, set_position moves both.
+        "get_flight_unit", [](const LuaEntity& e) -> sol::optional<LuaEntity> {
+            const auto r = resolve(e);
+            const auto h = r && r->behavior ? sdk::flight::ship_of(*r->behavior) : std::nullopt;
+            return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
+        },
+        "set_flying", [](const LuaEntity& e, bool on) {
+            require_game_thread("entity:set_flying");
+            const auto r = resolve(e);
+            return r && r->behavior && sdk::flight::set_flying(*r->behavior, on);
         },
 
         // Meshes of the model: { {name=, visible=}, ... } in the game's order. Any thread; read-only.
