@@ -43,6 +43,7 @@ inline core::Anchor* player_set_costume{}; // void(Pl0000*, int costume, int ani
 inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)
 inline core::Anchor* behavior_set_action{}; // void(Behavior*, int action, int sub, int a3, int a4) -- base impl of vtable slot 0x90
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
+inline core::Anchor* save_data{};         // SaveData** (global pointer): weapons / Pod programs / chips tables
 inline core::Anchor* inventory_slot{};    // InventorySlot*(int index 0..455) -- nullptr outside the range
 inline core::Anchor* item_text_table{};   // int(int item_id) -- text table holding the item's name
 inline core::Anchor* item_text_hash{};    // uint32(int item_id) -- hash of the item's name key (CORE_ITEM_NAME_%03d...)

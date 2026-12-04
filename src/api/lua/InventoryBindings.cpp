@@ -46,6 +46,49 @@ void bind_inventory(sol::state& lua, sol::table nier) {
         }
         return sdk::inventory::add(id, amount);
     };
+    // Weapons owned: array of { id, level, name }. Any thread.
+    inv["weapons"] = [](sol::this_state ts) {
+        sol::state_view lua{ts};
+        auto out = lua.create_table();
+        int i = 1;
+        for (const auto& w : sdk::inventory::weapons()) {
+            auto t = lua.create_table_with("id", w.id, "level", w.level);
+            if (const auto name = sdk::text::item_name(w.id)) {
+                t["name"] = *name;
+            }
+            out[i++] = t;
+        }
+        return out;
+    };
+    // Pod programs owned: array of { id, name }. Any thread.
+    inv["pod_programs"] = [](sol::this_state ts) {
+        sol::state_view lua{ts};
+        auto out = lua.create_table();
+        int i = 1;
+        for (const auto id : sdk::inventory::pod_programs()) {
+            auto t = lua.create_table_with("id", id);
+            if (const auto name = sdk::text::item_name(id)) {
+                t["name"] = *name;
+            }
+            out[i++] = t;
+        }
+        return out;
+    };
+    // Plug-in chips owned: array of { id, type, level, size, equipped, name }. Any thread.
+    inv["chips"] = [](sol::this_state ts) {
+        sol::state_view lua{ts};
+        auto out = lua.create_table();
+        int i = 1;
+        for (const auto& c : sdk::inventory::chips()) {
+            auto t = lua.create_table_with("id", c.id, "type", c.type, "level", c.level, "size", c.size, "equipped",
+                                           c.equipped);
+            if (const auto name = sdk::text::item_name(c.id)) {
+                t["name"] = *name;
+            }
+            out[i++] = t;
+        }
+        return out;
+    };
     // Name of any item id (items, weapons, chips...) in the game's language, or nil.
     inv["name"] = [](int32_t id, sol::this_state ts) { return optional_string(ts, sdk::text::item_name(id)); };
 

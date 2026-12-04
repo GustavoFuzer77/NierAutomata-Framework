@@ -155,6 +155,15 @@ void register_all(core::AnchorResolver& r) {
                              .via(Strategy::pattern("40 53 48 83 EC 30 48 8B D9 8B 89 B8 05 00 00 81 F9 00 00 01 00 75 0C 89 15"))
                              .via(Strategy::pattern("8B D0 41 B8 01 00 00 00 48 8B CF E8 ? ? ? ? C7 05 ? ? ? ? 01 00 00 00 EB").rip(12));
 
+    // Global pointer to the save data block (live: +0x148C830, the same block the inventory slots start in at +4). The
+    // game reaches weapons through it (MiscState.isAnyLvWeapon +0x38C880 -> +0x7F3170 scans [ptr]+0x1808, the level
+    // of the 80 weapon entries) and MiscState.addItem passes it to the add-weapon function (+0x7CA1EC -> +0x7CC270).
+    // Other globals point at the same block (+0xF5D0D0 for chips, +0xF5E688 for Pod programs; live, same value).
+    // Primary: isAnyLvWeapon's `lea rcx, [ptr]; mov edx, 0x655`. Fallback: addItem's weapon case.
+    save_data = &r.add("SaveData", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                    .via(Strategy::pattern("48 8D 0D ? ? ? ? BA 55 06 00 00 E8").rip(3))
+                    .via(Strategy::pattern("8B D3 48 8D 0D ? ? ? ? E8 ? ? ? ? 85 C0 0F 85 ? ? ? ? 33 C0 E9").rip(5));
+
     // Play a motion on an entity's motion unit (Entity+0x50): int(unit, const char* number, int a3, float a4, float a5,
     // uint32 flags, float a7, float a8). The number is the 4 hex digits after the model prefix ("0002" ->
     // pl0000_0002); +0x1A0EA0 normalizes it. 150 callers; profile of their arguments: a3 = 0 (133), a4 = 0.0 (82) or

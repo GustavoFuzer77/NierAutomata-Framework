@@ -59,6 +59,97 @@ std::optional<int32_t> count(int32_t item_id) {
     return total;
 }
 
+namespace {
+namespace save_off {
+constexpr uint32_t weapons = 0x1804;
+constexpr int weapon_count = 80;
+constexpr uint32_t weapon_size = 0x14;
+constexpr uint32_t programs = 0x1E48;
+constexpr int program_count = 32;
+constexpr uint32_t program_size = 8;
+constexpr uint32_t chips = 0x1F54;
+constexpr int chip_count = 300;
+constexpr uint32_t chip_size = 0x30;
+} // namespace save_off
+
+std::optional<uintptr_t> save_block() {
+    const auto a = addresses::save_data;
+    if (a == nullptr || !a->ok()) {
+        return std::nullopt;
+    }
+    const auto p = mem::safe_read<uintptr_t>(*a->get());
+    return p && *p != 0 ? p : std::nullopt;
+}
+
+struct RawWeapon {
+    int32_t id;
+    int32_t level;
+    int32_t unknown[3];
+};
+static_assert(sizeof(RawWeapon) == save_off::weapon_size);
+
+struct RawChip {
+    int32_t id;
+    int32_t type;
+    int32_t level;
+    int32_t size;
+    int32_t presets[6];
+    int32_t zero;
+    int32_t serial;
+};
+static_assert(sizeof(RawChip) == save_off::chip_size);
+} // namespace
+
+std::vector<Weapon> weapons() {
+    std::vector<Weapon> out{};
+    const auto base = save_block();
+    for (int i = 0; base && i < save_off::weapon_count; ++i) {
+        const auto w = mem::safe_read<RawWeapon>(*base + save_off::weapons + i * save_off::weapon_size);
+        if (!w) {
+            break;
+        }
+        if (w->id != -1) {
+            out.push_back({w->id, w->level});
+        }
+    }
+    return out;
+}
+
+std::vector<int32_t> pod_programs() {
+    std::vector<int32_t> out{};
+    const auto base = save_block();
+    for (int i = 0; base && i < save_off::program_count; ++i) {
+        const auto id = mem::safe_read<int32_t>(*base + save_off::programs + i * save_off::program_size);
+        if (!id) {
+            break;
+        }
+        if (*id != -1) {
+            out.push_back(*id);
+        }
+    }
+    return out;
+}
+
+std::vector<Chip> chips() {
+    std::vector<Chip> out{};
+    const auto base = save_block();
+    for (int i = 0; base && i < save_off::chip_count; ++i) {
+        const auto c = mem::safe_read<RawChip>(*base + save_off::chips + i * save_off::chip_size);
+        if (!c) {
+            break;
+        }
+        if (c->id == -1) {
+            continue;
+        }
+        bool equipped = false;
+        for (const auto p : c->presets) {
+            equipped = equipped || p != -1;
+        }
+        out.push_back({i, c->id, c->type, c->level, c->size, equipped});
+    }
+    return out;
+}
+
 bool add(int32_t item_id, int32_t amount) {
     if (!core::game_thread::is_game_thread() || item_id < 0 || amount == 0) {
         return false;

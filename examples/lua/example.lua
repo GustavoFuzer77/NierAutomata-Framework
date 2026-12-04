@@ -54,7 +54,8 @@
 -- Inventory & game text:
 --   nier.inventory.list()          { {slot, id, count, name}, ... } (items shared by every character)
 --   nier.inventory.count(id) / name(id)   count (0 = none) / name of any item id (weapons, chips, programs too)
---   nier.inventory.add(id, amount) game thread: the game's MiscState.addItem (negative removes)
+--   nier.inventory.add(id, amount) game thread: the game's MiscState.addItem (negative removes; weapons/programs too)
+--   nier.inventory.weapons() / pod_programs() / chips() -> owned (any thread)
 --   nier.text(key)                 any game UI text by key, e.g. nier.text("CORE_POD_NAME_03") -> "Pod C"
 --
 -- Pod:
