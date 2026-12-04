@@ -158,6 +158,7 @@ void install_hooks() {
             const auto entity = static_cast<uintptr_t>(ctx.rcx);
             const auto handle = sdk::Entity{entity}.handle().value_or(0);
             EventBus::get().dispatch_entity_destroy(handle, entity);
+            sdk::spawn::on_entity_destroyed(handle);
         });
     } else {
         spdlog::warn("[GameThread] EntityTerminate anchor unavailable: on_entity_destroy disabled");

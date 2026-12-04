@@ -186,6 +186,18 @@ void register_all(core::AnchorResolver& r) {
                           .via(Strategy::pattern("48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 0C 48 8B C8 48 83 C4 28 E9 ? ? ? ? 48 83 C4 28 C3 CC "
                                                  "48 83 EC 28 E8 ? ? ? ? 33 C9 48 85 C0 0F 94 C1"))
                           .via(Strategy::pattern("CC 48 83 EC 28 E8 ? ? ? ? 33 C9 48 85 C0 0F 94 C1 8B C1 48 83 C4 28 C3").add(1 - 0x20));
+    // Model variants: the game's model-list helpers (+0x84E900 / +0x84EAE0 / +0x84ECC0) map a model to its pair in a
+    // table {model, variant} (0x10000 -> 0x1000D, 0x10100 -> 0x1010D, 0x10200 -> 0x1020D, 0x10101 -> 0x1010E, ...) when
+    // a state int is != 0 (live: 1). A2's look crashed (material table, +0x19378E) without 0x1010D loaded; with only it,
+    // it works. The three helpers share the code below (consensus). Fallbacks: the state's store at +0x82EC2D and the
+    // helpers' second (lea) reference to the table.
+    model_variant_state = &r.add("ModelVariantState", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                              .via(Strategy::pattern("83 3D ? ? ? ? 00 74 3B 8B 05 ? ? ? ? 45 33 C0 83 F8 FF 74 2D").rip(2).add(1))
+                              .via(Strategy::pattern("89 1D ? ? ? ? EB 0A C7 05 ? ? ? ? 01 00 00 00").rip(2));
+    model_variant_table = &r.add("ModelVariantTable", AnchorKind::Global, "NierFramework reversing (build 0x6AC89519)")
+                              .via(Strategy::pattern("83 3D ? ? ? ? 00 74 3B 8B 05 ? ? ? ? 45 33 C0 83 F8 FF 74 2D").rip(11))
+                              .via(Strategy::pattern("41 8B C8 4C 8D 0D ? ? ? ? 3B C2 74 17").rip(6));
+
     // Model file prefix: +0x84AD70 looks the id's category (id & 0xFFFF0000) up in a 12-entry table and prints prefix + %04x
     // ("pl0100"). Fallback: the call in the expinfo.csv loader +0x40FDC0 (two identical sites, same target).
     model_name = &r.add("ModelName", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")

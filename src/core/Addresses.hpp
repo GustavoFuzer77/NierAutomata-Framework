@@ -44,6 +44,8 @@ inline core::Anchor* player_mesh_update{}; // void(Pl0000*) -- per-frame: shows 
 inline core::Anchor* model_request{};      // int(int model_id) -- starts loading the model's files (ref-counted), 1 = ok
 inline core::Anchor* model_release{};      // void(int model_id) -- drops one reference
 inline core::Anchor* model_is_loaded{};    // "ModelIsReady": void*(int model_id) -- non-null once the model is ready to use
+inline core::Anchor* model_variant_state{}; // int32: != 0 -> models load their paired variant too (0x10100 -> 0x1010D)
+inline core::Anchor* model_variant_table{}; // {int32 model, int32 variant}[] ending with model -1
 inline core::Anchor* model_name{};        // int(char* buf, size_t size, int model_id, int) -- "pl0100" (file prefix of a model id)
 inline core::Anchor* resource_index{};    // int(ResourceSet*, const char* name) -- index of a file of a loaded dat by name, -1 if missing
 inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)

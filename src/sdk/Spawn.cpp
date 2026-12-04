@@ -1,6 +1,7 @@
 // Ported from AutomataMP (https://github.com/praydog/AutomataMP)
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -91,7 +92,10 @@ std::optional<uint32_t> spawn(const std::string& name, uint32_t model, uint32_t 
 
 namespace {
 std::mutex g_override_mutex;
-std::unordered_map<uint32_t, uint32_t> g_overrides; // behavior id -> visual id
+std::unordered_map<uint32_t, ModelRule> g_overrides; // behavior id -> rule
+// Swapped entities still alive -> the models they hold. The game holds no reference on a swapped visual (for it the
+// character is still its behavior's model): releasing ours while the entity lives unloads its files and crashes.
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_live;
 
 std::string read_name(uintptr_t params) {
     const auto ptr = mem::safe_read<uintptr_t>(params + offsetof(Params, name));
@@ -139,8 +143,48 @@ bool model_loaded(uint32_t model) {
     return call_model_fn(addresses::model_is_loaded, model, &out) && static_cast<uint32_t>(out) != 0;
 }
 
-void set_visual_override(uint32_t behavior, uint32_t visual) {
-    uint32_t old = 0;
+std::vector<uint32_t> ModelRule::models() const {
+    std::vector<uint32_t> out{visual};
+    out.insert(out.end(), extra.begin(), extra.end());
+    return out;
+}
+
+std::optional<uint32_t> model_variant(uint32_t model) {
+    const auto state = addresses::model_variant_state;
+    const auto table = addresses::model_variant_table;
+    if (state == nullptr || !state->ok() || table == nullptr || !table->ok()) {
+        return std::nullopt;
+    }
+    if (mem::safe_read<int32_t>(*state->get()).value_or(0) == 0) {
+        return std::nullopt;
+    }
+    for (uintptr_t e = *table->get(), n = 0; n < 64; e += 8, ++n) { // same walk as the game's helpers (+0x84ECC0)
+        const auto key = mem::safe_read<int32_t>(e);
+        if (!key || *key == -1) {
+            break;
+        }
+        if (static_cast<uint32_t>(*key) == model) {
+            const auto v = mem::safe_read<uint32_t>(e + 4);
+            return v && *v != model ? v : std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
+void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra) {
+    std::optional<ModelRule> old;
+    if (visual != 0) { // the game loads a model's paired variant with it: A2's look crashes without 0x1010D
+        auto models = extra;
+        models.insert(models.begin(), visual);
+        for (const auto m : models) {
+            const auto v = model_variant(m);
+            if (v && std::find(extra.begin(), extra.end(), *v) == extra.end() && *v != visual) {
+                extra.push_back(*v);
+                spdlog::info("[Spawn] model {:#x} also needs its variant {:#x} (the game's pair table)", m, *v);
+            }
+        }
+    }
+    ModelRule rule{visual, std::move(extra)};
     {
         std::scoped_lock _{g_override_mutex};
         if (const auto it = g_overrides.find(behavior); it != g_overrides.end()) {
@@ -149,36 +193,55 @@ void set_visual_override(uint32_t behavior, uint32_t visual) {
         if (visual == 0) {
             g_overrides.erase(behavior);
         } else {
-            g_overrides[behavior] = visual;
+            g_overrides[behavior] = rule;
         }
     }
-    if (old == visual) {
-        return;
+    if (visual != 0) { // new references first: a model in both rules never drops to 0
+        for (const auto m : rule.models()) {
+            hold_model(m, true);
+        }
     }
-    if (visual != 0) {
-        hold_model(visual, true);
+    if (old) {
+        for (const auto m : old->models()) {
+            hold_model(m, false);
+        }
     }
-    if (old != 0) {
-        hold_model(old, false);
-    }
-    spdlog::info("[Spawn] visual override {:#x} -> {:#x}", behavior, visual);
+    spdlog::info("[Spawn] visual override {:#x} -> {:#x} (+{} extra)", behavior, visual, rule.extra.size());
 }
 
 void clear_visual_overrides() {
-    std::unordered_map<uint32_t, uint32_t> old;
+    std::unordered_map<uint32_t, ModelRule> old;
     {
         std::scoped_lock _{g_override_mutex};
         old.swap(g_overrides);
     }
-    for (const auto& [behavior, visual] : old) {
-        hold_model(visual, false);
+    for (const auto& [behavior, rule] : old) {
+        for (const auto m : rule.models()) {
+            hold_model(m, false);
+        }
     }
 }
 
-std::optional<uint32_t> visual_override(uint32_t behavior) {
+std::optional<ModelRule> visual_override(uint32_t behavior) {
     std::scoped_lock _{g_override_mutex};
     const auto it = g_overrides.find(behavior);
-    return it != g_overrides.end() ? std::optional<uint32_t>{it->second} : std::nullopt;
+    return it != g_overrides.end() ? std::optional<ModelRule>{it->second} : std::nullopt;
+}
+
+void on_entity_destroyed(uint32_t handle) {
+    std::vector<uint32_t> models;
+    {
+        std::scoped_lock _{g_override_mutex};
+        const auto it = g_live.find(handle);
+        if (it == g_live.end()) {
+            return;
+        }
+        models = std::move(it->second);
+        g_live.erase(it);
+    }
+    for (const auto m : models) {
+        hold_model(m, false);
+    }
 }
 
 namespace {
@@ -259,13 +322,20 @@ Pending before_spawn(uintptr_t params) {
         return p;
     }
     p.visual = *visual;
-    if (const auto to = visual_override(*behavior); to && *to != *visual) {
-        if (!model_loaded(*to)) { // the game crashes on a model whose files are not loaded
-            spdlog::warn("[Spawn] '{}': visual model {:#x} not loaded yet, spawn kept its own ({:#x})", read_name(params), *to, *visual);
+    const auto rule = visual_override(*behavior);
+    if (!rule || rule->visual == *visual) {
+        return p;
+    }
+    for (const auto m : rule->models()) {
+        if (!model_loaded(m)) { // the game crashes on a model whose files are not loaded
+            spdlog::warn("[Spawn] '{}': model {:#x} not loaded yet, spawn kept its own ({:#x})", read_name(params), m, *visual);
             return p;
         }
-        add_file_alias(*behavior, *to);
-        p.rewritten = mem::safe_write<uint32_t>(params + offsetof(Params, model), *to);
+    }
+    add_file_alias(*behavior, rule->visual);
+    p.rewritten = mem::safe_write<uint32_t>(params + offsetof(Params, model), rule->visual);
+    if (p.rewritten) {
+        p.models = rule->models();
     }
     return p;
 }
@@ -283,6 +353,14 @@ void after_spawn(const Pending& p, uintptr_t entity) {
     }
     if (p.rewritten) { // the params belong to the caller: give it back what it passed
         mem::safe_write<uint32_t>(p.params + offsetof(Params, model), p.visual);
+        const auto handle = entity != 0 ? mem::safe_read<uint32_t>(entity + Entity::OFFSET_HANDLE).value_or(0) : 0;
+        if (handle != 0) { // the entity keeps its own references until it is destroyed
+            for (const auto m : p.models) {
+                hold_model(m, true);
+            }
+            std::scoped_lock _{g_override_mutex};
+            g_live[handle] = p.models;
+        }
     }
 }
 } // namespace nierfw::sdk::spawn

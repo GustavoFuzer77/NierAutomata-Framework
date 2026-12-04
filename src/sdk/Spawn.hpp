@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "Math.hpp"
 
@@ -27,12 +28,24 @@ bool model_loaded(uint32_t model);
 
 // Model swap (EXPERIMENTAL): every spawn the game asks for whose behavior id (params +0x0C) is `behavior` gets the visual
 // model `visual` (params +0x08) instead. Applies to spawns after the call (area / save load, partner join...). visual = 0
-// removes the rule. Any thread. The framework requests the visual model's files while the rule exists (on the game
-// thread) and only rewrites a spawn once they are loaded (otherwise the game crashes): the spawn keeps its own model and
-// a warning is logged.
-void set_visual_override(uint32_t behavior, uint32_t visual);
+// removes the rule. Any thread. `extra` = other models the visual needs loaded (A2's look: 0x10101, 0x1010D, 0x1010E).
+// The framework requests the rule's models while the rule exists (on the game thread) and only rewrites a spawn once all
+// are loaded (otherwise the game crashes): the spawn keeps its own model and a warning is logged. Each swapped entity
+// then holds its own references until it is destroyed: the game holds none on a visual it did not ask for, and
+// unloading the files under a live entity crashes.
+// The game's paired variant of a model (ModelVariantTable, 0x10100 -> 0x1010D), only while ModelVariantState != 0 (the
+// game's own condition); nullopt otherwise. set_visual_override adds the variants of the visual and extras by itself.
+std::optional<uint32_t> model_variant(uint32_t model);
+struct ModelRule {
+    uint32_t visual{};
+    std::vector<uint32_t> extra;
+    std::vector<uint32_t> models() const; // visual + extra
+};
+void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra = {});
 void clear_visual_overrides();
-std::optional<uint32_t> visual_override(uint32_t behavior);
+std::optional<ModelRule> visual_override(uint32_t behavior);
+// Called by the EntityTerminate hook (core/GameThread): drops the references of a swapped entity.
+void on_entity_destroyed(uint32_t handle);
 
 // File prefix of a model id through the game's ModelName ("pl0100" for 0x10100); empty if unavailable. Any thread.
 std::string model_prefix(uint32_t model);
@@ -51,6 +64,7 @@ struct Pending {
     uintptr_t params{};
     uint32_t visual{};      // value the game passed
     bool rewritten{};
+    std::vector<uint32_t> models; // models of the rule applied
 };
 Pending before_spawn(uintptr_t params);
 void after_spawn(const Pending& p, uintptr_t entity);

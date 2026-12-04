@@ -399,10 +399,17 @@ void bind_entities(sol::state& lua, sol::table nier) {
         const auto h = sdk::spawn::spawn(name, static_cast<uint32_t>(model), static_cast<uint32_t>(model2.value_or(model)), {x, y, z});
         return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
     };
-    // EXPERIMENTAL model swap: spawns whose behavior id is `behavior` load the visual model `visual` (0 = remove).
-    // Takes effect at the next spawn of that character (area / save load). Any thread. Cleared on script reload.
-    nier["set_model_override"] = [](int64_t behavior, int64_t visual) {
-        sdk::spawn::set_visual_override(static_cast<uint32_t>(behavior), static_cast<uint32_t>(visual));
+    // EXPERIMENTAL model swap: spawns whose behavior id is `behavior` load the visual model `visual` (0 = remove), with
+    // `extra` = other model ids the visual needs loaded. Takes effect at the next spawn of that character (area / save
+    // load). Any thread. Cleared on script reload (swapped entities keep their models until destroyed).
+    nier["set_model_override"] = [](int64_t behavior, int64_t visual, sol::optional<sol::table> extra) {
+        std::vector<uint32_t> ids;
+        if (extra) {
+            for (size_t i = 1; i <= extra->size(); ++i) {
+                ids.push_back(static_cast<uint32_t>(extra->get<int64_t>(i)));
+            }
+        }
+        sdk::spawn::set_visual_override(static_cast<uint32_t>(behavior), static_cast<uint32_t>(visual), std::move(ids));
     };
     nier["clear_model_overrides"] = [] { sdk::spawn::clear_visual_overrides(); };
     // Are the model's files loaded (ModelIsLoaded anchor)? Any thread.

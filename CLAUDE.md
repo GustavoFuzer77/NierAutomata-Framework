@@ -109,7 +109,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   0x000..0xFFF ids through its 3-level map at cModel+0x558, bones 0xB0 each at cModel+0x560, no names in the exe), `nier.get_player_entity()`, `nier.get_entities([class])`, `nier.spawn(name, model, x, y, z[, model2])` (EXPERIMENTAL, game thread; src/sdk/Spawn, layout FROM AutomataMP; params +0x08 = visual model, +0x0C = behavior; 2B behavior + Commander mesh crashed),
   `nier.set_model_override(behavior, visual)` / `clear_model_overrides()` / `is_model_loaded(model)` (EXPERIMENTAL model swap, any thread:
   the EntitySpawn hook rewrites params +0x08 for that behavior, only once the visual's files are ready (ModelRequest/ModelIsReady
-  anchors, the framework holds a reference); applies at the next spawn. Files the behavior looks up by its own name ("pl0000expinfo.csv"
+  anchors; the framework holds a reference, and each swapped entity holds its own until destroyed: the game holds none on a visual it did not ask for); applies at the next spawn. The visual's paired variant is loaded too, like the game does (ModelVariantTable {model, variant} while ModelVariantState != 0: 0x10100 -> 0x1010D; A2 crashed at +0x19378E without it); `extra` (3rd arg) = more models. Files the behavior looks up by its own name ("pl0000expinfo.csv"
   = level/max-HP table, missing -> max HP 0 -> dying screen) are retried under the visual's prefix by the ResourceIndex hook
   (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70). Validated 2B -> 9S, 2B -> A2),
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
