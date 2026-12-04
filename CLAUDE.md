@@ -106,7 +106,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   NodePlay list, .mot name/frames read from memory), `entity:play_motion(motion[, blend])` (game thread; MotionPlay anchor +0x19FF20 with the game's usual arguments, number
   = 4 hex digits), `entity:get_action()` / `set_action(action[, sub, a3, a4])` (Behavior vtable slot 0x90 = setAction, called virtually; the
   BehaviorSetAction anchor proves the slot; fields +0x670..+0x67C), `entity:get_bones()` / `get_bone_position(id)` / `get_bone(id)` (src/sdk/Skeleton: any thread, read-only; bone ids = the game's
-  0x000..0xFFF ids through its 3-level map at cModel+0x558, bones 0xB0 each at cModel+0x560, no names in the exe), `nier.get_player_entity()`, `nier.get_entities([class])`,
+  0x000..0xFFF ids through its 3-level map at cModel+0x558, bones 0xB0 each at cModel+0x560, no names in the exe), `nier.get_player_entity()`, `nier.get_entities([class])`, `nier.spawn(name, model, x, y, z[, model2])` (EXPERIMENTAL, game thread; src/sdk/Spawn, layout FROM AutomataMP; params +0x08 = visual model, +0x0C = behavior; 2B behavior + Commander mesh crashed),
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder),
   `nier.config.load(name, defaults)/save(name, table)/path(name)` (src/api/lua/ConfigBindings: `nierframework/<name>.cfg`,

@@ -300,6 +300,13 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
   <div class="fn any"><div class="sig">nier.get_entities([class]) &middot; nier.get_entity(handle)<span class="tag any">ANY</span></div>
     <div class="what">List all entities (optionally only a class and its subclasses) / one by handle.</div></div>
 
+  <div class="fn game"><div class="sig">nier.spawn(name, model, x, y, z[, model2]) &rarr; Entity | nil &nbsp;<b>EXPERIMENTAL</b><span class="tag game">GAME</span></div>
+    <div class="what">Asks the game's own spawn function for a new entity at a world point. <code>model</code> picks the
+    <b>visual</b> model file (e.g. <code>0x10000</code> = 2B's mesh), <code>model2</code> (default: <code>model</code>) the
+    behavior/class (e.g. <code>0x11020</code> = the NPC class the Commander uses). Ids: <code>docs/models.md</code>.
+    Unstable: a mismatched pair can crash the game later (2B's behavior with the Commander's mesh did, in the Resistance
+    Camp), and a mesh without its behavior's outfit logic shows every piece at once in T-pose.</div></div>
+
   <div class="fn any"><div class="sig">e.handle &middot; e:is_valid() &middot; e:get_name() &middot; e:get_class() &middot; e:is_a(class)<span class="tag any">ANY</span></div>
     <div class="what">Identity: handle number, still alive?, internal name, C++ class (e.g. "Pl0000", "Em1000").</div></div>
 

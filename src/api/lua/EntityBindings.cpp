@@ -10,6 +10,7 @@
 #include "sdk/Math.hpp"
 #include "sdk/FlightUnit.hpp"
 #include "sdk/Mesh.hpp"
+#include "sdk/Spawn.hpp"
 #include "sdk/Motion.hpp"
 #include "sdk/Objects.hpp"
 #include "sdk/Offsets.hpp"
@@ -389,6 +390,15 @@ void bind_entities(sol::state& lua, sol::table nier) {
         sol::meta_function::equal_to, [](const LuaEntity& a, const LuaEntity& b) { return a.handle == b.handle; });
 
     // nier.get_entities([class]) -> array of Entity (optionally only those whose behavior derives from class)
+    // EXPERIMENTAL: spawn an entity through the game's spawn function. nier.spawn(name, model, x, y, z[, model2]) ->
+    // Entity or nil. Game thread only. model2 defaults to model (what AutomataMP always passed).
+    nier["spawn"] = [](const std::string& name, int64_t model, float x, float y, float z, sol::optional<int64_t> model2)
+        -> sol::optional<LuaEntity> {
+        require_game_thread("nier.spawn");
+        require_finite("nier.spawn", x, y, z);
+        const auto h = sdk::spawn::spawn(name, static_cast<uint32_t>(model), static_cast<uint32_t>(model2.value_or(model)), {x, y, z});
+        return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
+    };
     nier["get_entities"] = [](sol::optional<std::string> cls, sol::this_state ts) {
         sol::state_view lua{ts};
         auto out = lua.create_table();
