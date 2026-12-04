@@ -32,7 +32,7 @@ for testing, then published from their own repo).
   Features that depend on a failed anchor disable themselves.
 - Game pointers are read with checks (`nierfw::mem::safe_read` / SEH), never dereferenced blindly.
 - Lua callbacks run only on the game/render thread (inside Present). Other threads must marshal work there.
-- Never read or redistribute game asset files; runtime memory only.
+- Never redistribute game asset files (reading them for reversing is allowed).
 - Ported AutomataMP code keeps the MIT notice at the top of the file; list new third-party code in `THIRD_PARTY_NOTICES.md`.
 
 ## Conventions

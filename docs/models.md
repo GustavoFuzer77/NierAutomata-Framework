@@ -23,10 +23,41 @@ work. Everything here was read from runtime memory with the framework (`entity:g
 
 Outfit values (`Pl0000+0x170C4`, all checked in game): 2B `0` normal, `1` DLC, `2` Armor_Body + Armor_Head
 (hair and face hidden), `3` Armor_Body only; 9S and A2 `0` normal, `1` DLC.
-9S has a second selector at `Pl0000+0x177D8` that switches the `mesh_es02xx` / `mesh_pl0200` meshes (value 0 at the
-Resistance Camp, meaning unknown). Any single mesh can be shown or hidden over the outfit with
-`entity:set_mesh_visible(name, on)` (validated on 2B: `Eyemask`, `Feather`, `Skirt` over the DLC outfit; a helmet with any
-outfit = `Armor_Head` on plus `Hair` and `facial_normal` off, as outfit 2 does).
+Any single mesh can be shown or hidden over the outfit with `entity:set_mesh_visible(name, on)` (validated on 2B:
+`Eyemask`, `Feather`, `Skirt` over the DLC outfit; a helmet with any outfit = `Armor_Head` on plus `Hair` and
+`facial_normal` off, as outfit 2 does). Meshes belong to their model: another character's mesh (2B's head on 9S) cannot be
+shown this way, that needs a model swap.
+
+### What the game's mesh update does
+
+The player mesh update (`PlayerMeshUpdate` anchor, `+0x51BA40`, every frame, on worker threads) first shows every mesh,
+then hides by these fields (read from the code, build `0x6AC89519`):
+
+- Outfit `Pl0000+0x170C4` (table above), per character.
+- **9S body-damage selector** `Pl0000+0x177D8`: exactly one of the five `mesh_*` stays shown (plus its `DLC_` copy with the
+  DLC outfit). Looked at in game on the 9S partner (Resistance Camp, DLC outfit, CE writes) on 2026-12-04:
+
+  | Value | Mesh shown | Looks like |
+  |---|---|---|
+  | 0 (normal) | `mesh_pl0200` | normal 9S |
+  | 1 | `mesh_es0200` (also hides `Pants` and `Leg`) | one leg broken off |
+  | 2 | `mesh_es0201` | no visible difference |
+  | 3 | `mesh_es0206` | right arm missing |
+  | 4 | `mesh_es0202` | left arm replaced by a black laced long-glove arm (like 2B's) |
+
+  The same looks are reachable without the selector with `set_mesh_visible` (e.g. `mesh_pl0200` off, `mesh_es0206` on).
+- **Expression** `Pl0000+0x170B8` (all three): `1` hides `facial_normal` (serious face), otherwise `facial_serious` is
+  hidden. Not checked in game yet.
+- **9S blindfold**: `Eyemask` is hidden when `Pl0000+0x16CEC` (mask worn, cleared by the game's `Pl0000.setGoggleOff`) is
+  0, in state `Pl0000+0x170BC == 14`, or when the game's flag `PL/9S_NoPatch` is set; otherwise `Eyelash` /
+  `Eyelash_serious` are hidden (unless state 3). 9S's `Pants` also depend on `+0x16CF4`, `+0x16CE0 == 2` and
+  `+0x16CE4`.
+- **A2's hair** is a separate entity, handle at `Pl0000+0x17084`. While it exists and state `Pl0000+0x170BC != 15`, the
+  `Hair` mesh is hidden and that entity's `+0x834` is set to 1 (shown); in state 15 the `Hair` mesh shows and the entity
+  is hidden. Hiding A2's long hair therefore needs that entity too. Not checked in game yet.
+- **Whole character hidden**: with bit `0x20` of the global `+0x1029B30` and a request in `Pl0000+0x10628` (cleared by
+  the update every frame), every mesh is hidden, together with the hair entity and a second linked entity
+  (`Pl0000+0x170C0`); otherwise both are shown again.
 
 ## Story NPCs
 

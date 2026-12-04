@@ -173,6 +173,14 @@ inline constexpr uint32_t flashlight = 0x174B0;                 // int32 (> 0 = 
 // shows all meshes then hides the ones of the other outfits by this value; the game's setter (PlayerSetCostume anchor)
 // writes it. Live: A2 with the DLC outfit = 1, writing 0 switched to her normal outfit at once.
 inline constexpr uint32_t costume = 0x170C4;                    // int32
+// NierFramework reversing (build 0x6AC89519, 2026-12-04), read from the mesh update (+0x51BA40), see docs/models.md:
+// 9S body-damage selector (0 normal mesh_pl0200, 1 es0200 broken leg, 2 es0201, 3 es0206 no right arm, 4 es0202 other
+// left arm; looked at in game), expression (1 = serious face, from code only), A2's hair entity (handle) and the state
+// that decides between it and the Hair mesh (15 = Hair mesh), from code only.
+inline constexpr uint32_t damage_variant_9s = 0x177D8;          // int32 0..4
+inline constexpr uint32_t expression = 0x170B8;                 // int32 (1 = serious)
+inline constexpr uint32_t hair_entity = 0x17084;                // uint32 entity handle (A2)
+inline constexpr uint32_t look_state = 0x170BC;                 // int32 (meaning unclear; 3, 14, 15 tested by the code)
 // NierFramework reversing (2026-12-04), see sdk/FlightUnit.hpp: handle of the ship being ridden (live = the
 // BehaviorFlightUnit entity) and the shooting camera mode written by setShootingCamQuater/Top/Side/Behind (1..4).
 inline constexpr uint32_t flight_unit = 0x15B64;                // uint32 entity handle
