@@ -113,7 +113,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   key=value, nested tables as dotted keys; load only fills keys present in the table, typed like their default).
 - `nier.inventory.list/count/add/name/weapons/pod_programs/chips` (src/sdk/Inventory: 456 slots {id, flags, count} through the InventorySlot anchor;
   weapons (+0x1804, 80 x 0x14), Pod programs (+0x1E48, 32 x 8), chips (+0x1F54, 300 x 0x30) in the save block of the SaveData anchor;
-  add also gives weapons / programs (live), chips unconfirmed;
+  add also gives weapons / programs / chips (live; no chip with 200 held);
   add = the game's MiscState.addItem, whose stub ignores `this` (checked at runtime), game thread) and `nier.text(key)`
   (src/sdk/GameText: TextHash + TextLookup(TextManager, hash, table 0..0x25); item names via the game's ItemTextHash /
   ItemTextTable, every category: items, weapons, chips, Pod programs = items 2001..2024). get_player also has

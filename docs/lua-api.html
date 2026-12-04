@@ -449,8 +449,8 @@ nier.on_update(<span class="kw">function</span>()
   <div class="fn game"><div class="sig">nier.inventory.add(id, amount) &rarr; ok<span class="tag game">GAME</span></div>
     <div class="what">Gives (or with a negative amount takes) items through the game's own <code>MiscState.addItem</code>:
     the item's maximum is respected and a slot is freed at 0. The same call gives weapons (1000..1999, e.g. 1003
-    "Faith") and Pod programs (2001..2024): both checked in game. Plug-in chips (3000..3999): the call ran but no chip
-    appeared on a save holding 200 chips (probably the game's limit); not confirmed on a save with room.</div>
+    "Faith"), Pod programs (2001..2024) and plug-in chips (3000..3999): all checked in game. A chip is not added when
+    the player already holds 200 (seen on a full save).</div>
 <pre><code>nier.inventory.add(<span class="num">0</span>, <span class="num">5</span>)    <span class="com">-- +5 Small Recovery</span>
 nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <span class="com">-- weapon "Faith"</span></code></pre>
     <div class="uses"><b>Use for:</b> rewards, shops, loot mods, "start with materials" options.</div></div>

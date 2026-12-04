@@ -32,7 +32,7 @@ std::optional<int32_t> count(int32_t item_id);
 // - chips: +0x1F54, 300 x 0x30 {id, type, level, size, 6 x preset slot (-1 = not in it), 0, serial}; MiscState.addItem
 //   loops over them (+0x7CA250). Live: ids 3001..3400, -1 = empty entry; level = the "+N" of
 //   the chip's name (checked against names), size = memory cost (TODO(reversing): confirm in the menu).
-// Adding through MiscState.addItem: weapons and programs checked live; a chip did not appear on a save with 200 chips.
+// Adding through MiscState.addItem: weapons, programs and chips checked live (no chip is added with 200 held).
 struct Weapon {
     int32_t id{};
     int32_t level{};
