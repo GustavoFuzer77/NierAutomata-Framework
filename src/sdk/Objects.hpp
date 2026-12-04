@@ -79,6 +79,19 @@ public:
 // update). Game thread only; false if not a cModel, not finite or the call failed.
 bool set_model_position(uintptr_t behavior, const Vector3f& pos);
 
+// The game's action state machine (Behavior::setAction, vtable slot 0x90): what the character is doing (idle, run,
+// attack, open a door...). set_action runs the object's own override (Pl0000, EmBase... add their checks), game thread
+// only; false if the object is not a Behavior, the BehaviorSetAction anchor failed or the call faulted. An id the
+// class does not know can crash the game later, outside our SEH guard.
+struct Action {
+    int32_t action{};
+    int32_t sub{};
+    int32_t a3{};
+    int32_t a4{};
+};
+std::optional<Action> get_action(uintptr_t behavior);
+bool set_action(uintptr_t behavior, const Action& action);
+
 // Behavior of the entity with this handle as a T (Model, Pl0000...), nullopt if the entity is gone or its behavior does
 // not derive from T::CLASS.
 template <typename T> std::optional<T> behavior_as(uint32_t handle);

@@ -207,6 +207,24 @@ void bind_entities(sol::state& lua, sol::table nier) {
             return t;
         },
 
+        // The game's action state (Behavior::setAction): action, sub, a3, a4 (or nil). Any thread.
+        "get_action", [](const LuaEntity& e) -> std::tuple<sol::optional<int32_t>, sol::optional<int32_t>, sol::optional<int32_t>, sol::optional<int32_t>> {
+            const auto r = resolve(e);
+            const auto a = r && r->behavior ? sdk::get_action(*r->behavior) : std::nullopt;
+            if (!a) {
+                return {sol::nullopt, sol::nullopt, sol::nullopt, sol::nullopt};
+            }
+            return {a->action, a->sub, a->a3, a->a4};
+        },
+
+        // Switches the action state machine through the game's own virtual setAction (the class's override runs).
+        // Game thread only. Returns true if called. Unknown ids can crash the game: use ids seen with get_action().
+        "set_action", [](const LuaEntity& e, int32_t action, sol::optional<int32_t> sub, sol::optional<int32_t> a3, sol::optional<int32_t> a4) {
+            require_game_thread("entity:set_action");
+            const auto r = resolve(e);
+            return r && r->behavior && sdk::set_action(*r->behavior, {action, sub.value_or(0), a3.value_or(0), a4.value_or(0)});
+        },
+
         // Raw BehaviorAppBase::health field read (any thread).
         "get_health_field", [](const LuaEntity& e) -> sol::optional<uint32_t> {
             const auto r = resolve(e);

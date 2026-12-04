@@ -53,6 +53,14 @@ inline constexpr uint32_t flags_5c0 = 0x5C0;   // uint32
 inline constexpr uint32_t entity = 0x610;      // Entity* back-pointer (self-checked at runtime)
 } // namespace cObj
 
+namespace Behavior {
+// NierFramework reversing (build 0x6AC89519, 2026-12-03): Behavior::setAction (base +0x41AB90, the
+// BehaviorSetAction anchor proves the slot) = vtable slot 0x90, void(int action, int sub, int a3, int a4); it stores the
+// four ints here. Pl0000::action_state / action_substate are the same fields.
+inline constexpr uint32_t set_action_slot = 0x90; // vtable byte offset
+inline constexpr uint32_t action = 0x670;         // int32[4]: action, sub, a3, a4
+} // namespace Behavior
+
 namespace BehaviorAppBase {
 // FROM AutomataMP (não validado na build atual): regenny/BehaviorAppBase.hpp
 inline constexpr uint32_t health = 0x858;        // uint32. Validated on 0x6AC89519: Pl0000 getHp (vtable +0xF8 -> +0x4169F0) returns it

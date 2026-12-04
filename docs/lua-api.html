@@ -294,6 +294,18 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
     entities get a direct position write, which is <b>experimental</b>: the game may move them back.</div>
     <div class="uses"><b>Use for:</b> teleports, "pull enemies", fly mods.</div></div>
 
+  <div class="fn game"><div class="sig">e:set_action(action[, sub, a3, a4]) &middot; e:get_action() &rarr; action, sub, a3, a4 (any thread)<span class="tag game">GAME</span></div>
+    <div class="what">The game's action state machine: what a character is doing. On the player, ids seen live:
+    0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack. <code>set_action</code>
+    calls the game's own <code>setAction</code> of the entity's class (players and enemies add their own checks), so
+    it behaves like the game switching state; <code>set_action(0)</code> is what the game uses to go back to idle.
+    <b>Only use ids you have seen with <code>get_action()</code> on that kind of entity</b>: an id the class does not
+    know can crash the game a moment later.</div>
+    <pre><code><span class="kw">local</span> p = nier.get_player_entity()
+nier.log(p:get_action())     <span class="com">-- watch while you play to learn the ids</span>
+p:set_action(<span class="num">5</span>)              <span class="com">-- jump (in nier.on_update)</span></code></pre>
+    <div class="uses"><b>Use for:</b> scripted moves, AI/bot mods, reacting to what a character is doing.</div></div>
+
   <div class="fn any"><div class="sig">e:get_bones() &rarr; {id, ...} &middot; e:get_bone_position(id) &rarr; x, y, z &middot; e:get_bone(id) &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">The skeleton of any character, enemy or NPC. A bone is named by the <b>id the game uses</b>
     (0x000..0xFFF, sparse; the game has no bone names, so list them with <code>get_bones()</code> and look at where

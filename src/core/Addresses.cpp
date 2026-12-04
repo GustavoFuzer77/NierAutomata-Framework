@@ -146,6 +146,16 @@ void register_all(core::AnchorResolver& r) {
     // read breakpoint on that table while unpausing: on menu close +0x940A20 compares the copy taken when the menu
     // opened (+0x13FD820) with the table and calls this when a weapon changed. Also called by the player init (+0x4290E0).
     // Primary: that compare loop + call. Fallback: the player init call ("mov [rdi+0x107D8], r15d / mov rcx, rdi / call").
+    // Behavior::setAction, base implementation (+0x41AB90): stores action/sub/a3/a4 at +0x670..+0x67C. It is vtable slot
+    // 0x90 (AutomataMP calls it start_animation, slot 18); subclasses override it (BehaviorAppBase +0x416BF0 also copies
+    // the previous action to +0x990, Pl0000 +0x433C70, EmBase +0x637970 add their own checks) and the game calls it
+    // virtually (+0x416C57: `call [rax+0x90]` with all zeros = back to idle). The framework calls the object's own slot;
+    // this anchor proves the slot index: the RTTI strategy must land on the same function as the byte pattern
+    // (the same body without the int3 before it also ends BehaviorAppBase's override, hence the CC).
+    behavior_set_action = &r.add("BehaviorSetAction", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                              .via(Strategy::pattern("CC 8B 44 24 28 89 81 7C 06 00 00 89 91 70 06 00 00 44 89 81 74 06 00 00 44 89 89 78 06 00 00 C3").add(1))
+                              .via(Strategy::rtti_vtable("class Behavior").add(0x90).deref());
+
     player_create_weapons = &r.add("PlayerCreateWeapons", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
                                  .via(Strategy::pattern("8B 04 0A 39 01 75 0B 48 83 C1 04 49 3B C8 7C F0 EB 1C 48 8B CE E8").rip(22))
                                  .via(Strategy::pattern("44 89 BF D8 07 01 00 48 8B CF E8").rip(11))

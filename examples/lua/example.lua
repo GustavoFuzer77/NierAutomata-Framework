@@ -100,6 +100,8 @@
 -- Entity (holds only a handle; methods return nil once the entity is gone):
 --   e.handle, e:is_valid(), e:get_name(), e:get_class(), e:is_a("BehaviorAppBase")
 --   e:get_position() -> x, y, z    e:get_facing()    e:get_health_field()
+--   e:get_action() -> action, sub, a3, a4    game thread: e:set_action(action[, sub, a3, a4]) (the game's own setAction;
+--                                  only ids seen with get_action, unknown ids can crash the game)
 --   e:get_bones() -> {bone ids}    e:get_bone_position(id) -> x, y, z (world)
 --   e:get_bone(id) -> {id, index, parent, position, axis_x/y/z, local_position, rotation (Euler, radians), scale}
 --   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) (the game's teleport for
