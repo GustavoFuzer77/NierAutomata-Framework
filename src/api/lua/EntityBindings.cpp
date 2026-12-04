@@ -5,6 +5,7 @@
 #include "core/Memory.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
+#include "sdk/Motion.hpp"
 #include "sdk/Objects.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
@@ -67,6 +68,11 @@ sdk::script::Value to_value(const sol::object& o) {
 std::optional<uintptr_t> model_of(const LuaEntity& e) {
     const auto model = sdk::behavior_as<sdk::Model>(e.handle);
     return model ? std::optional<uintptr_t>{model->address()} : std::nullopt;
+}
+
+sol::table motion_table(sol::state_view lua, const sdk::motion::Playing& m) {
+    return lua.create_table_with("name", m.name, "time", m.time, "length", m.length, "speed", m.speed, "frame", m.frame,
+                                 "frames", m.frames, "loops", m.loops);
 }
 
 uint32_t bone_id_arg(std::string_view what, int64_t id) {
@@ -204,6 +210,30 @@ void bind_entities(sol::state& lua, sol::table nier) {
             t["local_position"] = vec3_table(lua, b->local_position);
             t["rotation"] = vec3_table(lua, b->rotation);
             t["scale"] = vec3_table(lua, b->scale);
+            return t;
+        },
+
+        // Animation playing now: {name ("pl0000_0009"), time, length (seconds), speed, frame, frames, loops} or nil.
+        // Any thread; read-only.
+        "get_motion", [](const LuaEntity& e, sol::this_state ts) -> sol::object {
+            sol::state_view lua{ts};
+            const auto r = resolve(e);
+            const auto list = r ? sdk::motion::playing(r->entity.address()) : std::vector<sdk::motion::Playing>{};
+            if (list.empty()) {
+                return sol::make_object(lua, sol::lua_nil);
+            }
+            return motion_table(lua, list.back());
+        },
+
+        // Every animation node playing (usually one; more while the game blends). Array of get_motion tables.
+        "get_motions", [](const LuaEntity& e, sol::this_state ts) {
+            sol::state_view lua{ts};
+            const auto r = resolve(e);
+            const auto list = r ? sdk::motion::playing(r->entity.address()) : std::vector<sdk::motion::Playing>{};
+            auto t = lua.create_table(static_cast<int>(list.size()), 0);
+            for (size_t i = 0; i < list.size(); ++i) {
+                t[i + 1] = motion_table(lua, list[i]);
+            }
             return t;
         },
 

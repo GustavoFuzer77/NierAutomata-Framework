@@ -223,4 +223,31 @@ inline constexpr uint32_t stp_bits = 256;
 inline constexpr uint32_t game_bits = 64;
 inline constexpr uint32_t disp_bits = 64;
 } // namespace GameFlags
+// Animation (sdk/Motion.hpp has the code evidence). NierFramework reversing (build 0x6AC89519, 2026-12-03).
+namespace Entity {
+inline constexpr uint32_t motion_unit = 0x50; // motion unit*, getter +0x745ED0
+} // namespace Entity
+
+namespace MotionUnit { // live (A2)
+inline constexpr uint32_t entity = 0xD8;      // Entity* back-pointer (sanity check)
+inline constexpr uint32_t first_node = 0x100; // first playing NodePlay, as a pointer to its list_link
+inline constexpr uint32_t last_node = 0x108;
+inline constexpr uint32_t node_count = 0x110; // int32
+inline constexpr uint32_t root = 0x1A0;       // Animation::Motion::NodeParallel*
+} // namespace MotionUnit
+
+namespace NodePlay { // Animation::Motion::NodePlay
+inline constexpr uint32_t list_link = 0xE0; // next link (first qword), live
+inline constexpr uint32_t mot = 0x108;      // .mot data (vtable slot 0x18 checks its magic)
+inline constexpr uint32_t speed = 0x15C;    // float (slot 0x58: negative -> starts at the end)
+inline constexpr uint32_t time = 0x160;     // float seconds (getter slot 0x68)
+inline constexpr uint32_t length = 0x174;   // float seconds (getter slot 0x78)
+inline constexpr uint32_t loops = 0x17C;    // int32 (slot 0x70: loops * length + time)
+} // namespace NodePlay
+
+namespace MotData { // the game's loaded .mot data, live
+inline constexpr uint32_t frame_count = 0x0A; // uint16
+inline constexpr uint32_t name = 0x18;        // char[], e.g. "pl0000_0000"
+inline constexpr uint32_t name_size = 20;     // zero padded up to +0x2C, where the header (+0x0C) says the records start
+} // namespace MotData
 } // namespace nierfw::sdk::offsets
