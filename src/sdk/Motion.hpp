@@ -30,6 +30,12 @@ struct Playing {
     int32_t loops{};     // times a looping motion wrapped
 };
 
+// Plays motion `number` (the 4 hex digits after the model prefix: 0x100 -> "pl0000_0100" on a player) through the
+// game's own play-motion function, with the defaults most of the game's callers use and `blend` seconds of
+// transition. Game thread only. Returns false if the entity has no motion unit, the MotionPlay anchor failed or the
+// call faulted. The character's action logic keeps running: it may switch to another motion right away.
+bool play(uintptr_t entity, uint32_t number, float blend);
+
 // Motions playing on the entity (the game's list of NodePlay nodes, usually one). Any thread; read-only.
 std::vector<Playing> playing(uintptr_t entity);
 } // namespace nierfw::sdk::motion

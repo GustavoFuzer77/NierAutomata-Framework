@@ -1,4 +1,6 @@
+#include <cmath>
 #include <limits>
+#include <string>
 #include <format>
 
 #include "core/GameThread.hpp"
@@ -223,6 +225,38 @@ void bind_entities(sol::state& lua, sol::table nier) {
                 return sol::make_object(lua, sol::lua_nil);
             }
             return motion_table(lua, list.back());
+        },
+
+        // Plays a motion through the game's own play-motion function. `motion` = the 4 hex digits after the model prefix,
+        // as a string ("0100", as get_motion() shows it) or a number (0x100). `blend` = transition seconds (default 0.2,
+        // the game's usual crossfade; 0 = cut). Game thread only. Returns true if called. The character's action logic
+        // keeps running and may replace it right away (use set_action / block inputs for longer poses).
+        "play_motion", [](const LuaEntity& e, sol::object motion, sol::optional<float> blend) {
+            require_game_thread("entity:play_motion");
+            uint32_t number{};
+            if (motion.is<int64_t>()) {
+                const auto n = motion.as<int64_t>();
+                if (n < 0 || n > 0xFFFF) {
+                    throw sol::error{"entity:play_motion: motion number must be 0..0xFFFF"};
+                }
+                number = static_cast<uint32_t>(n);
+            } else if (motion.is<std::string>()) {
+                const auto text = motion.as<std::string>();
+                const auto ok = !text.empty() && text.size() <= 4 &&
+                                text.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+                if (!ok) {
+                    throw sol::error{"entity:play_motion: motion must be 1..4 hex digits, e.g. \"0100\""};
+                }
+                number = static_cast<uint32_t>(std::stoul(text, nullptr, 16));
+            } else {
+                throw sol::error{"entity:play_motion: motion must be a hex string (\"0100\") or a number"};
+            }
+            const float seconds = blend.value_or(0.2f);
+            if (!std::isfinite(seconds) || seconds < 0.0f || seconds > 10.0f) {
+                throw sol::error{"entity:play_motion: blend must be 0..10 seconds"};
+            }
+            const auto r = resolve(e);
+            return r && sdk::motion::play(r->entity.address(), number, seconds);
         },
 
         // Every animation node playing (usually one; more while the game blends). Array of get_motion tables.

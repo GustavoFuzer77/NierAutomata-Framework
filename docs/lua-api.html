@@ -326,6 +326,19 @@ nier.on_frame(<span class="kw">function</span>()
     <div class="uses"><b>Use for:</b> reacting to a precise moment of an animation (the hit frame of an attack),
     syncing effects/sounds, AI that reads what a character is doing, finding motion names for later tools.</div></div>
 
+  <div class="fn game"><div class="sig">e:play_motion(motion[, blend])<span class="tag game">GAME</span></div>
+    <div class="what">Plays an animation through the game's own play-motion function. <code>motion</code> = the 4 hex
+    digits after the model prefix, as <code>get_motion()</code> shows them (<code>"0100"</code> or <code>0x100</code>).
+    <code>blend</code> = the game's transition argument, in seconds (default 0.2, the game's usual value; 0 = cut).
+    Short motions that the game normally chains (e.g. the start of an evade, <code>"005c"</code>) end early when
+    played alone: the character's idle logic takes over as soon as the motion finishes.
+    Returns true if the game was called. The character's own logic keeps running: while idle it may switch back to
+    its idle animation right away, so pair it with <code>set_action</code> or <code>nier.player.block_buttons</code> /
+    <code>block_movement</code> for longer poses.</div>
+    <pre><code><span class="kw">local</span> p = nier.get_player_entity()
+p:play_motion(<span class="str">"0100"</span>)        <span class="com">-- first hit of the light combo (in nier.on_update)</span></code></pre>
+    <div class="uses"><b>Use for:</b> emotes / poses for photo mode, cutscene-like scripts, testing animations.</div></div>
+
   <div class="fn any"><div class="sig">e:get_bones() &rarr; {id, ...} &middot; e:get_bone_position(id) &rarr; x, y, z &middot; e:get_bone(id) &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">The skeleton of any character, enemy or NPC. A bone is named by the <b>id the game uses</b>
     (0x000..0xFFF, sparse; the game has no bone names, so list them with <code>get_bones()</code> and look at where

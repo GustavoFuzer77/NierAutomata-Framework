@@ -39,6 +39,7 @@ inline core::Anchor* player_damage_berserk{}; // `sub [rbx+0x10668], ecx`: A2 be
 inline core::Anchor* player_damage_direct{}; // same instruction in the direct-damage function (+0x4FE150)
 inline core::Anchor* controller_update{}; // void(CharacterController* this) -- Pl0000+0xCA0, rebuilds the button words
 inline core::Anchor* pod_move{};          // void(BehaviorFunnel* pod) -- per-frame Pod movement (writes its position)
+inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)
 inline core::Anchor* behavior_set_action{}; // void(Behavior*, int action, int sub, int a3, int a4) -- base impl of vtable slot 0x90
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons
 inline core::Anchor* inventory_slot{};    // InventorySlot*(int index 0..455) -- nullptr outside the range

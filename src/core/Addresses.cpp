@@ -146,6 +146,16 @@ void register_all(core::AnchorResolver& r) {
     // read breakpoint on that table while unpausing: on menu close +0x940A20 compares the copy taken when the menu
     // opened (+0x13FD820) with the table and calls this when a weapon changed. Also called by the player init (+0x4290E0).
     // Primary: that compare loop + call. Fallback: the player init call ("mov [rdi+0x107D8], r15d / mov rcx, rdi / call").
+    // Play a motion on an entity's motion unit (Entity+0x50): int(unit, const char* number, int a3, float a4, float a5,
+    // uint32 flags, float a7, float a8). The number is the 4 hex digits after the model prefix ("0002" ->
+    // pl0000_0002); +0x1A0EA0 normalizes it. 150 callers; profile of their arguments: a3 = 0 (133), a4 = 0.0 (82) or
+    // 0.2 (35) (blend time, TODO(reversing): confirm), a5 = 1.0, flags 0x08000000 (81) or 0 (14), a7 = -1.0, a8 = 1.0.
+    // Ba0011.setMotStart (+0x4EF9B0) and a BehaviorAppBase helper (+0x416B20) call it with those defaults.
+    // Primary: its unique prologue. Fallback: the BehaviorAppBase-style call (2 sites, same target).
+    motion_play = &r.add("MotionPlay", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                      .via(Strategy::pattern("48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 60 0F 29 74 24 50 41 8B D8 0F 28 F3 48 8B FA 48 8B F1 E8"))
+                      .via(Strategy::pattern("F3 0F 11 44 24 30 48 8B CF C7 44 24 28 00 00 00 00 F3 0F 11 4C 24 20 E8").rip(24));
+
     // Behavior::setAction, base implementation (+0x41AB90): stores action/sub/a3/a4 at +0x670..+0x67C. It is vtable slot
     // 0x90 (AutomataMP calls it start_animation, slot 18); subclasses override it (BehaviorAppBase +0x416BF0 also copies
     // the previous action to +0x990, Pl0000 +0x433C70, EmBase +0x637970 add their own checks) and the game calls it

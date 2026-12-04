@@ -58,4 +58,15 @@ bool call_generic(uintptr_t fn, uintptr_t self, const uint64_t* args, unsigned f
     const auto f = (float_ret ? g_float_invokers : g_int_invokers)[float_mask & 0xFu];
     return guarded(f, fn, self, args, out);
 }
+
+bool call_play_motion(uintptr_t fn, uintptr_t unit, const char* number, int32_t a3, float blend, float a5, uint32_t flags,
+                      float a7, float a8, uint64_t* out) noexcept {
+    using F = uint64_t (*)(uintptr_t, const char*, int32_t, float, float, uint32_t, float, float);
+    __try {
+        *out = reinterpret_cast<F>(fn)(unit, number, a3, blend, a5, flags, a7, a8);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
 } // namespace nierfw::sdk::seh

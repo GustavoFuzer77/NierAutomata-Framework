@@ -103,6 +103,7 @@
 --   e:get_action() -> action, sub, a3, a4    game thread: e:set_action(action[, sub, a3, a4]) (the game's own setAction;
 --                                  only ids seen with get_action, unknown ids can crash the game)
 --   e:get_motion() -> {name ("pl0000_0009"), time, length, speed, frame, frames, loops} | nil    e:get_motions() -> {...}
+--   game thread: e:play_motion("0100" | 0x100[, blend seconds = 0.2]) (the game's own play-motion function)
 --   e:get_bones() -> {bone ids}    e:get_bone_position(id) -> x, y, z (world)
 --   e:get_bone(id) -> {id, index, parent, position, axis_x/y/z, local_position, rotation (Euler, radians), scale}
 --   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) (the game's teleport for
