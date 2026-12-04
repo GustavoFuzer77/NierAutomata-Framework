@@ -57,6 +57,13 @@ std::string model_prefix(uint32_t model);
 // (the loader's id argument = 0x10100 for 0x10101). Aliases stay for the session. Any thread.
 bool has_file_aliases();
 int32_t find_with_aliases(const char* name, int32_t (*find)(uintptr_t set, const char* name), uintptr_t set);
+// When the visual has no such file at all (Commander / Anemone: no ExpInfo.csv -> max HP 0 -> dying screen), the
+// ResourceData / ResourceSize hooks look it up in the behavior's own loaded models (the behavior id and its variant:
+// 2B -> 0x1000D, whose pl000d.dat holds pl0000ExpInfo.csv / BaseInfo.csv) through a temporary {dat, 0} set; `get` = the
+// game's getter. 0 = not found. The rule holds those models for the swapped entity. Any thread.
+uint64_t find_in_behavior_models(const char* name, uint64_t (*get)(uintptr_t set, const char* name));
+// The .dat of a loaded model (ModelEntry +0x38, "DAT" header checked), 0 if not loaded or not in the loader's table.
+uintptr_t model_dat(uint32_t model);
 
 // Called by the EntitySpawn hook (core/GameThread) around the game's spawn: applies the overrides to the params in place
 // and returns what to restore afterwards; logs the spawn when [Debug] LogSpawns=1.

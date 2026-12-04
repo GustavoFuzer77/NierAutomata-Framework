@@ -176,9 +176,10 @@ void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_
     if (visual != 0) { // the game loads a model's paired variant with it: A2's look crashes without 0x1010D
         auto models = extra;
         models.insert(models.begin(), visual);
+        models.push_back(behavior); // its files are the fallback for what the visual lacks (find_in_behavior_models)
         for (const auto m : models) {
             const auto v = model_variant(m);
-            if (v && std::find(extra.begin(), extra.end(), *v) == extra.end() && *v != visual) {
+            if (v && std::find(extra.begin(), extra.end(), *v) == extra.end() && *v != visual && *v != behavior) {
                 extra.push_back(*v);
                 spdlog::info("[Spawn] model {:#x} also needs its variant {:#x} (the game's pair table)", m, *v);
             }
@@ -248,6 +249,7 @@ namespace {
 // File-name aliases of rewritten spawns ("pl0000" -> "pl0100"): kept for the session, the swapped entities live on.
 struct Alias {
     std::string from, to;
+    uint32_t behavior{};
 };
 std::mutex g_alias_mutex;
 std::vector<Alias> g_aliases;
@@ -266,7 +268,7 @@ void add_file_alias(uint32_t behavior, uint32_t visual) {
             return;
         }
     }
-    g_aliases.push_back({from, to});
+    g_aliases.push_back({from, to, behavior});
     g_have_aliases = true;
     spdlog::info("[Spawn] file alias {} -> {} (files the behavior looks up under its own name)", from, to);
 }
@@ -312,6 +314,59 @@ int32_t find_with_aliases(const char* name, int32_t (*find)(uintptr_t, const cha
         }
     }
     return -1;
+}
+
+uintptr_t model_dat(uint32_t model) {
+    const auto anchor = addresses::model_entry;
+    if (anchor == nullptr || !anchor->ok() || model == 0) {
+        return 0;
+    }
+    const uint64_t args[4]{};
+    uint64_t entry{};
+    if (!seh::call_generic(*anchor->get(), model, args, 0, false, &entry) || entry == 0) {
+        return 0;
+    }
+    const auto dat = mem::safe_read<uintptr_t>(entry + 0x38).value_or(0);
+    return dat != 0 && mem::safe_read<uint32_t>(dat).value_or(0) == 0x544144 ? dat : 0; // "DAT" header
+}
+
+uint64_t find_in_behavior_models(const char* name, uint64_t (*get)(uintptr_t set, const char* name)) {
+    if (name == nullptr) {
+        return 0;
+    }
+    std::vector<Alias> aliases;
+    {
+        std::scoped_lock _{g_alias_mutex};
+        aliases = g_aliases;
+    }
+    std::vector<uint32_t> tried;
+    for (const auto& a : aliases) {
+        if (_strnicmp(name, a.from.c_str(), a.from.size()) != 0) {
+            continue;
+        }
+        std::vector<uint32_t> models{a.behavior};
+        if (const auto v = model_variant(a.behavior)) {
+            models.push_back(*v);
+        }
+        for (const auto m : models) {
+            if (std::find(tried.begin(), tried.end(), m) != tried.end()) {
+                continue;
+            }
+            tried.push_back(m);
+            const auto dat = model_dat(m);
+            if (dat == 0) {
+                continue;
+            }
+            uintptr_t set[2]{dat, 0}; // the game's set layout: {.dat, .dtt}
+            if (const auto r = get(reinterpret_cast<uintptr_t>(set), name); r != 0) {
+                if (g_alias_hits.fetch_add(1, std::memory_order_relaxed) < 32) {
+                    spdlog::info("[Spawn] file '{}' missing from the visual, taken from model {:#x}", name, m);
+                }
+                return r;
+            }
+        }
+    }
+    return 0;
 }
 
 Pending before_spawn(uintptr_t params) {

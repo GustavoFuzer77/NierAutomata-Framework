@@ -47,6 +47,9 @@ inline core::Anchor* model_is_loaded{};    // "ModelIsReady": void*(int model_id
 inline core::Anchor* model_variant_state{}; // int32: != 0 -> models load their paired variant too (0x10100 -> 0x1010D)
 inline core::Anchor* model_variant_table{}; // {int32 model, int32 variant}[] ending with model -1
 inline core::Anchor* model_name{};        // int(char* buf, size_t size, int model_id, int) -- "pl0100" (file prefix of a model id)
+inline core::Anchor* resource_data{};     // void*(ResourceSet*, const char* name) -- a file's data by name, nullptr if missing
+inline core::Anchor* resource_size{};     // uint32(ResourceSet*, const char* name) -- a file's size by name, 0 if missing
+inline core::Anchor* model_entry{};       // ModelEntry*(int model_id) -- the loader's entry (+0x38 = the .dat once loaded)
 inline core::Anchor* resource_index{};    // int(ResourceSet*, const char* name) -- index of a file of a loaded dat by name, -1 if missing
 inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)
 inline core::Anchor* behavior_set_action{}; // void(Behavior*, int action, int sub, int a3, int a4) -- base impl of vtable slot 0x90

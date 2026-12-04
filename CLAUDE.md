@@ -111,7 +111,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   the EntitySpawn hook rewrites params +0x08 for that behavior, only once the visual's files are ready (ModelRequest/ModelIsReady
   anchors; the framework holds a reference, and each swapped entity holds its own until destroyed: the game holds none on a visual it did not ask for); applies at the next spawn. The visual's paired variant is loaded too, like the game does (ModelVariantTable {model, variant} while ModelVariantState != 0: 0x10100 -> 0x1010D; A2 crashed at +0x19378E without it); `extra` (3rd arg) = more models. Files the behavior looks up by its own name ("pl0000expinfo.csv"
   = level/max-HP table, missing -> max HP 0 -> dying screen) are retried under the visual's prefix by the ResourceIndex hook
-  (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70). Validated 2B -> 9S, 2B -> A2),
+  (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70); a file the visual lacks entirely (Commander/Anemone have no ExpInfo.csv) is served by the ResourceData/ResourceSize hooks (+0x26ADD0/+0x26B150) from the behavior's own models (ModelEntry +0x19BDC0, +0x38 = the .dat; 2B's 0x1000D pl000d.dat holds pl0000ExpInfo/BaseInfo.csv). Validated 2B -> 9S, A2, Anemone 0x11030, Commander 0x11020),
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder),
   `nier.config.load(name, defaults)/save(name, table)/path(name)` (src/api/lua/ConfigBindings: `nierframework/<name>.cfg`,

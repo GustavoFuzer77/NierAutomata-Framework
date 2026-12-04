@@ -35,6 +35,8 @@ double g_update_rate{}, g_present_rate{};
 
 safetyhook::InlineHook* g_spawn_hook{};
 safetyhook::InlineHook* g_index_hook{};
+safetyhook::InlineHook* g_data_hook{};
+safetyhook::InlineHook* g_size_hook{};
 
 std::mutex g_tasks_mutex{};
 std::vector<std::function<void()>> g_tasks{};
@@ -82,6 +84,20 @@ int32_t resource_index_hook(uintptr_t set, const char* name) {
         return r;
     }
     return sdk::spawn::find_with_aliases(name, find, set);
+}
+
+// void* ResourceData(ResourceSet*, const char*) / uint32 ResourceSize(...): a file the visual lacks entirely comes from
+// the behavior's own models (sdk::spawn::find_in_behavior_models). Any thread.
+uint64_t resource_data_hook(uintptr_t set, const char* name) {
+    const auto get = g_data_hook->original<decltype(&resource_data_hook)>();
+    const auto r = get(set, name);
+    return r != 0 || !sdk::spawn::has_file_aliases() ? r : sdk::spawn::find_in_behavior_models(name, get);
+}
+
+uint64_t resource_size_hook(uintptr_t set, const char* name) {
+    const auto get = g_size_hook->original<decltype(&resource_size_hook)>();
+    const auto r = static_cast<uint32_t>(get(set, name));
+    return r != 0 || !sdk::spawn::has_file_aliases() ? r : static_cast<uint32_t>(sdk::spawn::find_in_behavior_models(name, get));
 }
 
 // Entity* spawn(void* this, const EntitySpawnParams* params) -- FROM AutomataMP (signature)
@@ -169,6 +185,15 @@ void install_hooks() {
             reinterpret_cast<void*>(&resource_index_hook));
     } else {
         spdlog::warn("[GameThread] ResourceIndex anchor unavailable: model swap file aliases disabled");
+    }
+    if (addresses::resource_data != nullptr && addresses::resource_data->ok() && addresses::resource_size != nullptr &&
+        addresses::resource_size->ok()) {
+        g_data_hook = hooks.create_inline("ResourceData", reinterpret_cast<void*>(*addresses::resource_data->get()),
+            reinterpret_cast<void*>(&resource_data_hook));
+        g_size_hook = hooks.create_inline("ResourceSize", reinterpret_cast<void*>(*addresses::resource_size->get()),
+            reinterpret_cast<void*>(&resource_size_hook));
+    } else {
+        spdlog::warn("[GameThread] ResourceData/ResourceSize anchors unavailable: model swap can't borrow the behavior's files");
     }
 
     if (addresses::entity_spawn != nullptr && addresses::entity_spawn->ok()) {

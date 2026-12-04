@@ -204,6 +204,26 @@ void register_all(core::AnchorResolver& r) {
                      .via(Strategy::pattern("48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 49 63 F8 48 8D 05 ? ? ? ? 44 8B D7 45 33 C9 "
                                             "41 81 E2 00 00 FF FF"))
                      .via(Strategy::pattern("45 33 C9 48 8D 4C 24 30 45 8B C6 BA 00 01 00 00 E8").rip(17));
+    // A file's data / size by name in a dat set (both go through ResourceIndex). A set = 2 dat pointers (.dat, .dtt),
+    // the entity's at +0x5A0. The data getter's twin +0x26AE30 (other name compare) follows it: the primary spans both.
+    // Fallbacks: the expinfo.csv loader +0x40FDC0 calls both on the entity's set.
+    resource_data = &r.add("ResourceData", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::pattern("40 53 48 83 EC 20 48 8B 01 48 8B D9 48 85 C0 74 0F 80 3A 00 74 3C E8 ? ? ? ? 83 F8 FF 75 08 "
+                                               "33 C0 48 83 C4 20 5B C3 8B C8 8B C0 48 C1 E8 1C 81 E1 FF FF FF 0F 48 8B 14 C3 3B 4A 04 "
+                                               "73 E1 8B 42 08 48 03 C2 44 8B 04 88 45 85 C0 74 D2 4A 8D 04 02 48 83 C4 20 5B C3 CC CC CC CC "
+                                               "CC CC CC CC 40 53 48 83 EC 20 48 8B 01 48 8B D9 48 85 C0 74 0F 80 3A 00 74 3C E8"))
+                        .via(Strategy::pattern("49 8B D0 48 8D 8D A0 05 00 00 E8 ? ? ? ? 48 89 43 10").rip(11));
+    resource_size = &r.add("ResourceSize", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::pattern("40 53 48 83 EC 20 48 83 39 00 48 8B D9 74 3E 80 3A 00 74 39 E8 ? ? ? ? 83 F8 FF 74 2F"))
+                        .via(Strategy::pattern("48 8D 54 24 30 48 8D 8D A0 05 00 00 E8 ? ? ? ? 48 89 43 18").rip(13));
+    // The model loader's entry by id (+0x19BDC0, locks the loader): +0x38 = the model's .dat once loaded ("DAT" header). Live:
+    // 0x1000D's holds pl0000ExpInfo.csv / pl0000BaseInfo.csv (2B's level tables). First call of ModelRequest / ModelRelease.
+    model_entry = &r.add("ModelEntry", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                      .via(Strategy::pattern("48 89 5C 24 08 57 48 83 EC 20 8B F9 E8 ? ? ? ? 48 8B D8 48 85 C0 0F 85 ? ? ? ? 48 8B 05")
+                               .rip(13))
+                      .via(Strategy::pattern("48 81 EC D0 00 00 00 48 8B 05 ? ? ? ? 48 33 C4 48 89 84 24 C0 00 00 00 8B D9 E8 ? ? ? ? "
+                                             "48 8B F8 48 85 C0 75 15")
+                               .rip(28));
     // Index of a file in a loaded dat set by name (entity+0x5A0 = the entity's set): +0x26B2C0, -1 if missing. Every by-name
     // lookup goes through it: the data getter +0x26ADD0 and the size getter +0x26B150 (14 callers). Fallback: the call in
     // the size getter.
