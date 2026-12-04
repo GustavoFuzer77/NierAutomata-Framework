@@ -24,7 +24,27 @@ inline constexpr uint32_t skeleton = 0x550;
 inline constexpr uint32_t bone_map = 0x558;   // uint16_t* (3-level id -> index table)
 inline constexpr uint32_t bones = 0x560;      // Bone* (= skeleton + 0x10)
 inline constexpr uint32_t bone_count = 0x568; // int32 (= skeleton + 0x18)
+// NierFramework reversing (build 0x6AC89519, 2026-12-04): meshes. The game finds a mesh by name with +0x1911A0
+// (strcmp over [data+0xB8] entries of 0x50 bytes, name pointer at +0x20, count [data+0xC0]) and shows/hides it through
+// [model+0x3A0] + index * 0x70 + 0x64 (int32, checked against [model+0x3A8]); +0x197D60(model+0x390, v) sets them all.
+// PlParts.headArmorOn (+0x495D20) uses exactly this. Live (A2): 7 meshes Hair, Body, facial_normal, Cloth,
+// facial_serious, DLC_Body, DLC_Cloth.
+inline constexpr uint32_t mesh_data = 0x398;   // mesh data: +0xB8 entries, +0xC0 count
+inline constexpr uint32_t mesh_states = 0x3A0; // array of MeshState
+inline constexpr uint32_t mesh_count = 0x3A8;  // int32
 } // namespace cModel
+
+namespace MeshData {
+inline constexpr uint32_t entries = 0xB8;   // array, stride entry_size
+inline constexpr uint32_t count = 0xC0;     // int32
+inline constexpr uint32_t entry_size = 0x50;
+inline constexpr uint32_t entry_name = 0x20; // const char*
+} // namespace MeshData
+
+namespace MeshState {
+inline constexpr uint32_t size = 0x70;
+inline constexpr uint32_t visible = 0x64; // int32 (bool)
+} // namespace MeshState
 
 // One bone of cModel::bones. NierFramework reversing (build 0x6AC89519, 2026-12-03): stride from the lookup code
 // (imul 0xB0); fields from the skeleton update +0x193290 (Euler +0x80 -> quaternion +0x50 via +0x264C70, then the
@@ -149,6 +169,10 @@ inline constexpr uint32_t wearing_mask = 0x16CEC;               // bool
 // Confirmed by code (2026-12-02): Pl0000.onFlashLight (+0x4A2CF0) only acts while this is <= 0, offFlashLight
 // (+0x4A2240) only while > 0. Live: 0 with the light off.
 inline constexpr uint32_t flashlight = 0x174B0;                 // int32 (> 0 = on)
+// NierFramework reversing (build 0x6AC89519, 2026-12-04): outfit. The Pl0000 mesh update (+0x51BA40, every frame)
+// shows all meshes then hides the ones of the other outfits by this value; the game's setter (PlayerSetCostume anchor)
+// writes it. Live: A2 with the DLC outfit = 1, writing 0 switched to her normal outfit at once.
+inline constexpr uint32_t costume = 0x170C4;                    // int32
 } // namespace Pl0000
 
 // BehaviorFunnel: the Pod. NierFramework reversing, build 0x6AC89519 (2026-12-03, live recording while holding fire).

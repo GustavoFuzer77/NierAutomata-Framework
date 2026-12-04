@@ -57,6 +57,15 @@ public:
     std::optional<bool> flashlight() const;
     bool set_flashlight(bool on) const;
 
+    // Outfit (Pl0000::costume). Values by character, from the game's mesh update (+0x51BA40), each needing a mesh:
+    // 2B 0 = normal (Body), 1 = DLC (DLC_Body), 2 = Armor_Body + Armor_Head, 3 = Armor_Body only;
+    // 9S / A2 0 = normal (Body), 1 = DLC (DLC_Body). See costume_mesh().
+    std::optional<int32_t> costume() const;
+    // Calls the game's setter (PlayerSetCostume anchor), which also stores the choice for the next spawn / load.
+    // animate = the menu's way (change effect + action 0xAB); false = switch at once. Game thread only. False if the
+    // value is not valid for this character, its mesh is missing (DLC not installed), or the anchor failed.
+    bool set_costume(int32_t costume, bool animate) const;
+
 private:
     Player(Entity entity, uintptr_t behavior)
         : m_entity{entity}
@@ -65,6 +74,9 @@ private:
     Entity m_entity;
     uintptr_t m_behavior{};
 };
+
+// Mesh an outfit needs on that character (nullptr = not a valid outfit for it).
+const char* costume_mesh(Character c, int32_t costume);
 
 // Why Player::get() returned nullopt (for UI/diagnostics).
 const char* player_unavailable_reason();

@@ -211,6 +211,9 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
             t["pod_skin"] = *skin;
             t["pod_skin_name"] = sdk::text::item_name(*skin);
         }
+        if (const auto v = player->costume()) {
+            t["costume"] = *v;
+        }
         if (const auto v = player->flashlight()) {
             t["flashlight"] = *v;
         }
@@ -289,6 +292,12 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         require_game_thread("nier.player.set_flashlight");
         const auto player = sdk::Player::get();
         return player && player->set_flashlight(on);
+    };
+    // Outfit: 2B 0..3, 9S / A2 0..1 (1 = DLC outfit, needs the DLC). animate = the menu's change effect. Game thread.
+    player_tbl["set_costume"] = [](int costume, sol::optional<bool> animate) -> bool {
+        require_game_thread("nier.player.set_costume");
+        const auto player = sdk::Player::get();
+        return player && player->set_costume(costume, animate.value_or(false));
     };
     nier["player"] = player_tbl;
     bind_pod(lua, nier);

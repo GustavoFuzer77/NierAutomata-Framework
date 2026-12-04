@@ -24,6 +24,7 @@
 --                                             weapon shows up at the next pause / menu close)
 --   nier.player.set_invincible(seconds)       game thread; the game's own invincibility timer (0 ends it)
 --   nier.player.set_flashlight(on)            game thread; through the game's onFlashLight / offFlashLight
+--   nier.player.set_costume(id[, animate])    game thread; outfit (2B 0..3, 9S/A2 0..1; 1 = DLC), kept across loads
 --   nier.player.set_god_mode(on), nier.player.god_mode()   any thread; the Player tab "God mode" switch
 --                                  (get_player() also has flashlight, invincible, god_mode, lock_on, target)
 --   nier.player.get_target()       Entity the player has locked on, or nil (any thread)
@@ -104,6 +105,7 @@
 --                                  only ids seen with get_action, unknown ids can crash the game)
 --   e:get_motion() -> {name ("pl0000_0009"), time, length, speed, frame, frames, loops} | nil    e:get_motions() -> {...}
 --   game thread: e:play_motion("0100" | 0x100[, blend seconds = 0.2]) (the game's own play-motion function)
+--   e:get_meshes() -> {{name, visible}, ...} (read-only)
 --   e:get_bones() -> {bone ids}    e:get_bone_position(id) -> x, y, z (world)
 --   e:get_bone(id) -> {id, index, parent, position, axis_x/y/z, local_position, rotation (Euler, radians), scale}
 --   game thread only: e:get_hp(), e:get_hp_max(), e:call(name, ...), e:set_position(x, y, z) (the game's teleport for

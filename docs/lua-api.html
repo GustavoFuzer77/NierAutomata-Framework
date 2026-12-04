@@ -195,6 +195,17 @@ nier.on_update(<span class="kw">function</span>()
   <div class="fn game"><div class="sig">nier.player.set_flashlight(on)<span class="tag game">GAME</span></div>
     <div class="what">Turns the flashlight on/off like the game does.</div></div>
 
+  <div class="fn game"><div class="sig">nier.player.set_costume(id[, animate])<span class="tag game">GAME</span></div>
+    <div class="what">Changes the outfit through the game's own function, which also keeps it across loads.
+    <code>get_player().costume</code> is the current one. Values: 2B <code>0</code> normal, <code>1</code> DLC,
+    <code>2</code> armor (body + helmet), <code>3</code> armor body only; 9S / A2 <code>0</code> normal, <code>1</code> DLC.
+    Returns false for a value the character doesn't have or whose mesh is missing (DLC not installed).
+    <code>animate = true</code> = the menu's way (change effect + animation); default = switch at once.
+    These are the outfit variants inside the character's model; other looks (different models, masks, hair) are not
+    covered yet.</div>
+    <pre><code>nier.player.set_costume(<span class="num">1</span>)          <span class="com">-- DLC outfit (in nier.on_update)</span></code></pre>
+    <div class="uses"><b>Use for:</b> outfit hotkeys, per-area outfits, photo mode.</div></div>
+
   <div class="fn game"><div class="sig">nier.player.set_weapon(set, "light"|"heavy", id|nil)<span class="tag game">GAME</span></div>
     <div class="what">Equips a weapon (item id) in a slot. It shows up at the next pause / menu close.</div>
     <div class="uses"><b>Use for:</b> loadout swappers, randomizers.</div></div>
@@ -338,6 +349,11 @@ nier.on_frame(<span class="kw">function</span>()
     <pre><code><span class="kw">local</span> p = nier.get_player_entity()
 p:play_motion(<span class="str">"0100"</span>)        <span class="com">-- first hit of the light combo (in nier.on_update)</span></code></pre>
     <div class="uses"><b>Use for:</b> emotes / poses for photo mode, cutscene-like scripts, testing animations.</div></div>
+
+  <div class="fn any"><div class="sig">e:get_meshes() &rarr; { {name, visible}, ... }<span class="tag any">ANY</span></div>
+    <div class="what">The model's meshes in the game's order (e.g. A2: <code>Hair</code>, <code>Body</code>,
+    <code>facial_normal</code>, <code>Cloth</code>, <code>facial_serious</code>, <code>DLC_Body</code>, <code>DLC_Cloth</code>)
+    and whether each is shown. Read-only: the player's meshes are reapplied from the outfit every frame.</div></div>
 
   <div class="fn any"><div class="sig">e:get_bones() &rarr; {id, ...} &middot; e:get_bone_position(id) &rarr; x, y, z &middot; e:get_bone(id) &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">The skeleton of any character, enemy or NPC. A bone is named by the <b>id the game uses</b>

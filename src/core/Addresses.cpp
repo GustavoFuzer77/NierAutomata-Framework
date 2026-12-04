@@ -146,6 +146,15 @@ void register_all(core::AnchorResolver& r) {
     // read breakpoint on that table while unpausing: on menu close +0x940A20 compares the copy taken when the menu
     // opened (+0x13FD820) with the table and calls this when a weapon changed. Also called by the player init (+0x4290E0).
     // Primary: that compare loop + call. Fallback: the player init call ("mov [rdi+0x107D8], r15d / mov rcx, rdi / call").
+    // Change the player's outfit: void(Pl0000*, int costume, int animate). Stores the choice in the per-character global
+    // (2B +0x14946C4, 9S +0x14946C8, A2 +0x14946CC, by model id; the Pl0000 init +0x429729 reads it back on spawn), then
+    // animate = 0: writes Pl0000+0x170C4 and runs the mesh update +0x51BA40; animate != 0: +0x480630 / +0x642300 and
+    // setAction(0xAB). Its only caller is the menu (+0x8447EB, animate = 1).
+    // Primary: its prologue. Fallback: the menu's call (animate = 1, then a global flag = 1), unique.
+    player_set_costume = &r.add("PlayerSetCostume", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                             .via(Strategy::pattern("40 53 48 83 EC 30 48 8B D9 8B 89 B8 05 00 00 81 F9 00 00 01 00 75 0C 89 15"))
+                             .via(Strategy::pattern("8B D0 41 B8 01 00 00 00 48 8B CF E8 ? ? ? ? C7 05 ? ? ? ? 01 00 00 00 EB").rip(12));
+
     // Play a motion on an entity's motion unit (Entity+0x50): int(unit, const char* number, int a3, float a4, float a5,
     // uint32 flags, float a7, float a8). The number is the 4 hex digits after the model prefix ("0002" ->
     // pl0000_0002); +0x1A0EA0 normalizes it. 150 callers; profile of their arguments: a3 = 0 (133), a4 = 0.0 (82) or

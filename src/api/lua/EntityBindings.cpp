@@ -7,6 +7,7 @@
 #include "core/Memory.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
+#include "sdk/Mesh.hpp"
 #include "sdk/Motion.hpp"
 #include "sdk/Objects.hpp"
 #include "sdk/Offsets.hpp"
@@ -257,6 +258,18 @@ void bind_entities(sol::state& lua, sol::table nier) {
             }
             const auto r = resolve(e);
             return r && sdk::motion::play(r->entity.address(), number, seconds);
+        },
+
+        // Meshes of the model: { {name=, visible=}, ... } in the game's order. Any thread; read-only.
+        "get_meshes", [](const LuaEntity& e, sol::this_state ts) {
+            sol::state_view lua{ts};
+            const auto model = model_of(e);
+            const auto meshes = model ? sdk::mesh::list(*model) : std::vector<sdk::mesh::Mesh>{};
+            auto t = lua.create_table(static_cast<int>(meshes.size()), 0);
+            for (size_t i = 0; i < meshes.size(); ++i) {
+                t[i + 1] = lua.create_table_with("name", meshes[i].name, "visible", meshes[i].visible);
+            }
+            return t;
         },
 
         // Every animation node playing (usually one; more while the game blends). Array of get_motion tables.

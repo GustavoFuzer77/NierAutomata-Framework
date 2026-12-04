@@ -2,13 +2,16 @@
 // MIT License, Copyright (c) 2022 praydog. See THIRD_PARTY_NOTICES.md.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include <atomic>
 
 #include "core/Addresses.hpp"
 #include "core/GameThread.hpp"
+#include "Mesh.hpp"
 #include "Rtti.hpp"
+#include "SehCall.hpp"
 #include "ScriptCatalog.hpp"
 #include "core/Memory.hpp"
 #include "EntityList.hpp"
@@ -171,6 +174,35 @@ bool set_character_invincible(uintptr_t behavior, float frames) {
         return script::call_by_name("EmBase.setMutekiTimer", behavior, {&arg, 1}).error.empty();
     }
     return false;
+}
+
+const char* costume_mesh(Character c, int32_t costume) {
+    switch (c) {
+    case Character::TwoB: {
+        constexpr std::array<const char*, 4> meshes{"Body", "DLC_Body", "Armor_Body", "Armor_Body"};
+        return costume >= 0 && costume < 4 ? meshes[costume] : nullptr;
+    }
+    case Character::NineS:
+    case Character::A2:
+        return costume == 0 ? "Body" : costume == 1 ? "DLC_Body" : nullptr;
+    default:
+        return nullptr;
+    }
+}
+
+std::optional<int32_t> Player::costume() const {
+    return mem::safe_read<int32_t>(m_behavior + offsets::Pl0000::costume);
+}
+
+bool Player::set_costume(int32_t costume, bool animate) const {
+    const auto* mesh = costume_mesh(character(), costume);
+    if (!core::game_thread::is_game_thread() || mesh == nullptr || !mesh::find(m_behavior, mesh) ||
+        addresses::player_set_costume == nullptr || !addresses::player_set_costume->ok()) {
+        return false;
+    }
+    const std::array<uint64_t, 4> args{static_cast<uint32_t>(costume), animate ? 1u : 0u, 0, 0};
+    uint64_t out{};
+    return seh::call_generic(*addresses::player_set_costume->get(), m_behavior, args.data(), 0, false, &out);
 }
 
 std::optional<bool> Player::flashlight() const {
