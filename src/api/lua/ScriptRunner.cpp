@@ -11,6 +11,7 @@
 #include "EntityBindings.hpp"
 #include "core/CameraHook.hpp"
 #include "core/MeshOverrides.hpp"
+#include "sdk/Spawn.hpp"
 #include "core/PodHooks.hpp"
 #include "core/EventBus.hpp"
 #include "core/GameThread.hpp"
@@ -124,6 +125,7 @@ void ScriptRunner::unload_all() {
     core::pod::set_block_movement(false);
     core::pod::clear_position();
     core::mesh_override::clear_all();
+    sdk::spawn::clear_visual_overrides();
     g_rt.reset(); // destroys callbacks before the state that owns them (member order)
     m_scripts.clear();
 }

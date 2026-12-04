@@ -41,6 +41,11 @@ inline core::Anchor* controller_update{}; // void(CharacterController* this) -- 
 inline core::Anchor* pod_move{};          // void(BehaviorFunnel* pod) -- per-frame Pod movement (writes its position)
 inline core::Anchor* player_set_costume{}; // void(Pl0000*, int costume, int animate)
 inline core::Anchor* player_mesh_update{}; // void(Pl0000*) -- per-frame: shows every mesh, then hides by outfit
+inline core::Anchor* model_request{};      // int(int model_id) -- starts loading the model's files (ref-counted), 1 = ok
+inline core::Anchor* model_release{};      // void(int model_id) -- drops one reference
+inline core::Anchor* model_is_loaded{};    // "ModelIsReady": void*(int model_id) -- non-null once the model is ready to use
+inline core::Anchor* model_name{};        // int(char* buf, size_t size, int model_id, int) -- "pl0100" (file prefix of a model id)
+inline core::Anchor* resource_index{};    // int(ResourceSet*, const char* name) -- index of a file of a loaded dat by name, -1 if missing
 inline core::Anchor* motion_play{};  // int(MotionUnit*, const char* "0002", int, float blend, float, uint32 flags, float, float)
 inline core::Anchor* behavior_set_action{}; // void(Behavior*, int action, int sub, int a3, int a4) -- base impl of vtable slot 0x90
 inline core::Anchor* player_create_weapons{}; // void(Pl0000* this) -- rebuilds the weapon entities from PlayerWeapons

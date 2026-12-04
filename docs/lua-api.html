@@ -307,6 +307,17 @@ nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
     Unstable: a mismatched pair can crash the game later (2B's behavior with the Commander's mesh did, in the Resistance
     Camp), and a mesh without its behavior's outfit logic shows every piece at once in T-pose.</div></div>
 
+  <div class="fn any"><div class="sig">nier.set_model_override(behavior, visual) &middot; nier.clear_model_overrides() &middot; nier.is_model_loaded(model) &nbsp;<b>EXPERIMENTAL</b><span class="tag any">ANY</span></div>
+    <div class="what">Model swap: every spawn the game makes with behavior id <code>behavior</code> gets the visual model
+    <code>visual</code> (<code>visual = 0</code> removes the rule). It applies at the <b>next spawn</b> (load the save, fast travel),
+    not to entities that already exist. The framework loads the visual model's files while the rule exists and only swaps
+    once they are loaded (<code>is_model_loaded</code>); before that the spawn keeps its own model and a warning is logged.
+    Files the character looks up under its own name (e.g. <code>pl0000expinfo.csv</code>, the HP-per-level table) are taken
+    from the visual model (<code>pl0100expinfo.csv</code>): with 2B &rarr; A2's look you get A2's HP curve. Rules are dropped on
+    script reload. Validated: 2B &rarr; 9S, and 2B &rarr; A2 with A2's other models (0x10101/0x1010D/0x1010E) also kept
+    loaded and 2B in her normal outfit; without both the A2 swap crashed (which of the two is needed is not known yet).</div>
+    <pre><code>nier.set_model_override(0x10000, 0x10100) -- 2B plays with A2's look from the next load</code></pre></div>
+
   <div class="fn any"><div class="sig">e.handle &middot; e:is_valid() &middot; e:get_name() &middot; e:get_class() &middot; e:is_a(class)<span class="tag any">ANY</span></div>
     <div class="what">Identity: handle number, still alive?, internal name, C++ class (e.g. "Pl0000", "Em1000").</div></div>
 

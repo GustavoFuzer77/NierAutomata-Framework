@@ -22,5 +22,6 @@ void load() {
     g_settings.menu_open_on_start = GetPrivateProfileIntW(L"Debug", L"MenuOpenOnStart", 0, ini.c_str()) != 0;
     g_settings.developer_mode = GetPrivateProfileIntW(L"Debug", L"DeveloperMode", 0, ini.c_str()) != 0;
     g_settings.force_present_tick = GetPrivateProfileIntW(L"Debug", L"ForcePresentTick", 0, ini.c_str()) != 0;
+    g_settings.log_spawns = GetPrivateProfileIntW(L"Debug", L"LogSpawns", 0, ini.c_str()) != 0;
 }
 } // namespace nierfw::config

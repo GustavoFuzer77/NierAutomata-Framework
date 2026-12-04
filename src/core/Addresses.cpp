@@ -165,6 +165,41 @@ void register_all(core::AnchorResolver& r) {
                                                     "48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 48 48 8B D9 33 F6 81 B9 B8 05 00 00 00 00 01 00"))
                              .via(Strategy::pattern("48 8B CB 89 93 C4 70 01 00 48 83 C4 30 5B E9").rip(15));
 
+    // NierFramework reversing (build 0x6AC89519, 2026-12-04): model files by model id (async, ref-counted). Every entry is
+    // found by +0x19BDC0(id); request allocates one (id at +0x2C) and starts the .dat/.dtt load (+0x19BF10, file name
+    // from +0x84AAC0 "%s\%s%04x%s"); is-loaded checks the resource state (+0x28 == 1, flag 0x04 at +0x98); release drops
+    // the reference. Callers: +0x8511B0 (request + release over a model-id list), +0x84EB30 (ready over the same).
+    // Used by the model swap (sdk/Spawn): the visual model must be loaded before a spawn uses it, or the game crashes
+    // (live: 2B's spawn with A2's model, not loaded, crashed; 9S's, loaded for the partner, worked).
+    // Primary: prologue + internal call. Fallback: the call in the list loops above (ready: its twin neighbour
+    // +0x19BB90 "entry missing", 0x20 bytes after; the callers of both twins are identical).
+    model_request = &r.add("ModelRequest", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::pattern("48 89 5C 24 08 57 48 83 EC 20 8B F9 E8 ? ? ? ? 48 8B D8 48 85 C0 0F 85 ? ? ? ? 48 8B 05"))
+                        .via(Strategy::pattern("45 8B 44 C1 04 41 8B C8 E8 ? ? ? ? 85 C0 74").rip(9));
+    model_release = &r.add("ModelRelease", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                        .via(Strategy::pattern("48 89 5C 24 10 57 48 81 EC D0 00 00 00 48 8B 05 ? ? ? ? 48 33 C4 48 89 84 24 C0 00 00 00 "
+                                               "8B D9 E8 ? ? ? ? 48 8B F8 48 85 C0 75 15"))
+                        .via(Strategy::pattern("41 8B 54 C7 04 8B CA E8").rip(8));
+    // Ready = +0x19BB70: entry lookup, then +0x19C2A0 (entry flags 0x10 and resource checks; returns the data). Not
+    // +0x19BBB0, which tests file state 1 (read, not yet processed): live, A2's loaded pl0100.dat/.dtt are in state 8.
+    model_is_loaded = &r.add("ModelIsReady", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                          .via(Strategy::pattern("48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 0C 48 8B C8 48 83 C4 28 E9 ? ? ? ? 48 83 C4 28 C3 CC "
+                                                 "48 83 EC 28 E8 ? ? ? ? 33 C9 48 85 C0 0F 94 C1"))
+                          .via(Strategy::pattern("CC 48 83 EC 28 E8 ? ? ? ? 33 C9 48 85 C0 0F 94 C1 8B C1 48 83 C4 28 C3").add(1 - 0x20));
+    // Model file prefix: +0x84AD70 looks the id's category (id & 0xFFFF0000) up in a 12-entry table and prints prefix + %04x
+    // ("pl0100"). Fallback: the call in the expinfo.csv loader +0x40FDC0 (two identical sites, same target).
+    model_name = &r.add("ModelName", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                     .via(Strategy::pattern("48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 49 63 F8 48 8D 05 ? ? ? ? 44 8B D7 45 33 C9 "
+                                            "41 81 E2 00 00 FF FF"))
+                     .via(Strategy::pattern("45 33 C9 48 8D 4C 24 30 45 8B C6 BA 00 01 00 00 E8").rip(17));
+    // Index of a file in a loaded dat set by name (entity+0x5A0 = the entity's set): +0x26B2C0, -1 if missing. Every by-name
+    // lookup goes through it: the data getter +0x26ADD0 and the size getter +0x26B150 (14 callers). Fallback: the call in
+    // the size getter.
+    resource_index = &r.add("ResourceIndex", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                         .via(Strategy::pattern("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 "
+                                                "48 83 EC 20 4C 8B FA 4C 8B E1 33 F6"))
+                         .via(Strategy::pattern("48 83 39 00 48 8B D9 74 3E 80 3A 00 74 39 E8").rip(15));
+
     // Global pointer to the save data block (live: +0x148C830, the same block the inventory slots start in at +4). The
     // game reaches weapons through it (MiscState.isAnyLvWeapon +0x38C880 -> +0x7F3170 scans [ptr]+0x1808, the level
     // of the 80 weapon entries) and MiscState.addItem passes it to the add-weapon function (+0x7CA1EC -> +0x7CC270).

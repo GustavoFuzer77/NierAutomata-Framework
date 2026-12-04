@@ -399,6 +399,14 @@ void bind_entities(sol::state& lua, sol::table nier) {
         const auto h = sdk::spawn::spawn(name, static_cast<uint32_t>(model), static_cast<uint32_t>(model2.value_or(model)), {x, y, z});
         return h ? sol::optional<LuaEntity>{LuaEntity{*h}} : sol::nullopt;
     };
+    // EXPERIMENTAL model swap: spawns whose behavior id is `behavior` load the visual model `visual` (0 = remove).
+    // Takes effect at the next spawn of that character (area / save load). Any thread. Cleared on script reload.
+    nier["set_model_override"] = [](int64_t behavior, int64_t visual) {
+        sdk::spawn::set_visual_override(static_cast<uint32_t>(behavior), static_cast<uint32_t>(visual));
+    };
+    nier["clear_model_overrides"] = [] { sdk::spawn::clear_visual_overrides(); };
+    // Are the model's files loaded (ModelIsLoaded anchor)? Any thread.
+    nier["is_model_loaded"] = [](int64_t model) { return sdk::spawn::model_loaded(static_cast<uint32_t>(model)); };
     nier["get_entities"] = [](sol::optional<std::string> cls, sol::this_state ts) {
         sol::state_view lua{ts};
         auto out = lua.create_table();

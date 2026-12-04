@@ -107,6 +107,11 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   = 4 hex digits), `entity:get_action()` / `set_action(action[, sub, a3, a4])` (Behavior vtable slot 0x90 = setAction, called virtually; the
   BehaviorSetAction anchor proves the slot; fields +0x670..+0x67C), `entity:get_bones()` / `get_bone_position(id)` / `get_bone(id)` (src/sdk/Skeleton: any thread, read-only; bone ids = the game's
   0x000..0xFFF ids through its 3-level map at cModel+0x558, bones 0xB0 each at cModel+0x560, no names in the exe), `nier.get_player_entity()`, `nier.get_entities([class])`, `nier.spawn(name, model, x, y, z[, model2])` (EXPERIMENTAL, game thread; src/sdk/Spawn, layout FROM AutomataMP; params +0x08 = visual model, +0x0C = behavior; 2B behavior + Commander mesh crashed),
+  `nier.set_model_override(behavior, visual)` / `clear_model_overrides()` / `is_model_loaded(model)` (EXPERIMENTAL model swap, any thread:
+  the EntitySpawn hook rewrites params +0x08 for that behavior, only once the visual's files are ready (ModelRequest/ModelIsReady
+  anchors, the framework holds a reference); applies at the next spawn. Files the behavior looks up by its own name ("pl0000expinfo.csv"
+  = level/max-HP table, missing -> max HP 0 -> dying screen) are retried under the visual's prefix by the ResourceIndex hook
+  (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70). Validated 2B -> 9S, 2B -> A2),
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder),
   `nier.config.load(name, defaults)/save(name, table)/path(name)` (src/api/lua/ConfigBindings: `nierframework/<name>.cfg`,

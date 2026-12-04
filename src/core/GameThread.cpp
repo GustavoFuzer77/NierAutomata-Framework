@@ -13,6 +13,7 @@
 #include "HookManager.hpp"
 #include "Memory.hpp"
 #include "sdk/Entity.hpp"
+#include "sdk/Spawn.hpp"
 
 #include "GameThread.hpp"
 
@@ -33,6 +34,7 @@ std::mutex g_stats_mutex{};
 double g_update_rate{}, g_present_rate{};
 
 safetyhook::InlineHook* g_spawn_hook{};
+safetyhook::InlineHook* g_index_hook{};
 
 std::mutex g_tasks_mutex{};
 std::vector<std::function<void()>> g_tasks{};
@@ -71,9 +73,22 @@ void on_game_update(safetyhook::Context&) {
     }
 }
 
+// int ResourceIndex(ResourceSet*, const char* name), -1 = missing: model swap file aliases on a miss (sdk::spawn).
+// Any thread.
+int32_t resource_index_hook(uintptr_t set, const char* name) {
+    const auto find = g_index_hook->original<decltype(&resource_index_hook)>();
+    const auto r = find(set, name);
+    if (r != -1 || !sdk::spawn::has_file_aliases()) {
+        return r;
+    }
+    return sdk::spawn::find_with_aliases(name, find, set);
+}
+
 // Entity* spawn(void* this, const EntitySpawnParams* params) -- FROM AutomataMP (signature)
 uintptr_t entity_spawn_hook(uintptr_t self, uintptr_t params) {
+    const auto pending = sdk::spawn::before_spawn(params); // visual model overrides (model swap) + spawn log
     const auto entity = g_spawn_hook->original<decltype(&entity_spawn_hook)>()(self, params);
+    sdk::spawn::after_spawn(pending, entity);
 
     g_spawn_tid = GetCurrentThreadId();
     ++g_spawns;
@@ -146,6 +161,13 @@ void install_hooks() {
         });
     } else {
         spdlog::warn("[GameThread] EntityTerminate anchor unavailable: on_entity_destroy disabled");
+    }
+
+    if (addresses::resource_index != nullptr && addresses::resource_index->ok()) {
+        g_index_hook = hooks.create_inline("ResourceIndex", reinterpret_cast<void*>(*addresses::resource_index->get()),
+            reinterpret_cast<void*>(&resource_index_hook));
+    } else {
+        spdlog::warn("[GameThread] ResourceIndex anchor unavailable: model swap file aliases disabled");
     }
 
     if (addresses::entity_spawn != nullptr && addresses::entity_spawn->ok()) {
