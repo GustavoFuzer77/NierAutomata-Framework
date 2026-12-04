@@ -24,7 +24,9 @@ work. Everything here was read from runtime memory with the framework (`entity:g
 Outfit values (`Pl0000+0x170C4`, all checked in game): 2B `0` normal, `1` DLC, `2` Armor_Body + Armor_Head
 (hair and face hidden), `3` Armor_Body only; 9S and A2 `0` normal, `1` DLC.
 9S has a second selector at `Pl0000+0x177D8` that switches the `mesh_es02xx` / `mesh_pl0200` meshes (value 0 at the
-Resistance Camp, meaning unknown).
+Resistance Camp, meaning unknown). Any single mesh can be shown or hidden over the outfit with
+`entity:set_mesh_visible(name, on)` (validated on 2B: `Eyemask`, `Feather`, `Skirt` over the DLC outfit; a helmet with any
+outfit = `Armor_Head` on plus `Hair` and `facial_normal` off, as outfit 2 does).
 
 ## Story NPCs
 

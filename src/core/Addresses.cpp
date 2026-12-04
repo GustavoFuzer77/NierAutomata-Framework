@@ -155,6 +155,16 @@ void register_all(core::AnchorResolver& r) {
                              .via(Strategy::pattern("40 53 48 83 EC 30 48 8B D9 8B 89 B8 05 00 00 81 F9 00 00 01 00 75 0C 89 15"))
                              .via(Strategy::pattern("8B D0 41 B8 01 00 00 00 48 8B CF E8 ? ? ? ? C7 05 ? ? ? ? 01 00 00 00 EB").rip(12));
 
+    // NierFramework reversing (build 0x6AC89519, 2026-12-04, CE write breakpoints on 2B's Body / Eyemask states):
+    // void(Pl0000*) +0x51BA40 rebuilds the player's mesh visibility EVERY frame, on worker threads: +0x197D60(model+0x390,
+    // 1) shows every mesh, then it hides the ones the outfit (+0x170C4) does not use (2B branch on model 0x10000, the
+    // others after +0x51C4F3). Hooked by core/MeshOverrides to apply scripts' per-mesh choices after the game's.
+    // Primary: its prologue (incl. the 2B model compare). Fallback: PlayerSetCostume's tail jump (animate = 0 path).
+    player_mesh_update = &r.add("PlayerMeshUpdate", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                             .via(Strategy::pattern("40 57 48 83 EC 50 48 C7 44 24 30 FE FF FF FF 48 89 5C 24 68 48 89 74 24 70 "
+                                                    "48 8B 05 ? ? ? ? 48 33 C4 48 89 44 24 48 48 8B D9 33 F6 81 B9 B8 05 00 00 00 00 01 00"))
+                             .via(Strategy::pattern("48 8B CB 89 93 C4 70 01 00 48 83 C4 30 5B E9").rip(15));
+
     // Global pointer to the save data block (live: +0x148C830, the same block the inventory slots start in at +4). The
     // game reaches weapons through it (MiscState.isAnyLvWeapon +0x38C880 -> +0x7F3170 scans [ptr]+0x1808, the level
     // of the 80 weapon entries) and MiscState.addItem passes it to the add-weapon function (+0x7CA1EC -> +0x7CC270).

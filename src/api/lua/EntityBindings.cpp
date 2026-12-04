@@ -5,6 +5,7 @@
 
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
+#include "core/MeshOverrides.hpp"
 #include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/FlightUnit.hpp"
@@ -284,6 +285,21 @@ void bind_entities(sol::state& lua, sol::table nier) {
                 t[i + 1] = lua.create_table_with("name", meshes[i].name, "visible", meshes[i].visible);
             }
             return t;
+        },
+
+        // Show / hide one mesh by name (core/MeshOverrides: kept over the player's per-frame outfit update). Any thread.
+        // Returns false if the entity is gone or has no such mesh.
+        "set_mesh_visible", [](const LuaEntity& e, const std::string& mesh, bool visible) {
+            return core::mesh_override::set(e.handle, mesh, visible);
+        },
+        // Drop the override of one mesh, or of every mesh without an argument: the game's outfit decides again.
+        "clear_mesh_visible", [](const LuaEntity& e, sol::optional<std::string> mesh) {
+            core::mesh_override::clear(e.handle, mesh.value_or(""));
+        },
+        // The override set for a mesh: true / false, or nil if the game decides.
+        "mesh_override", [](const LuaEntity& e, const std::string& mesh) -> sol::optional<bool> {
+            const int v = core::mesh_override::get(e.handle, mesh);
+            return v < 0 ? sol::nullopt : sol::optional<bool>{v == 1};
         },
 
         // Every animation node playing (usually one; more while the game blends). Array of get_motion tables.

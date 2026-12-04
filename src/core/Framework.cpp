@@ -9,6 +9,7 @@
 #include "Config.hpp"
 #include "CameraHook.hpp"
 #include "DamageHooks.hpp"
+#include "MeshOverrides.hpp"
 #include "PodHooks.hpp"
 #include "GameThread.hpp"
 #include "InputHooks.hpp"
@@ -100,6 +101,7 @@ void Framework::late_init() {
     core::EventBus::get().on_update([] { sdk::tick_god_mode(); }); // Player tab "God mode"
     core::damage::install_hooks();
     core::pod::install_hooks();
+    core::mesh_override::install_hooks();
 
     // Experimental camera hook (Camera tab).
     core::camera::install_hook();

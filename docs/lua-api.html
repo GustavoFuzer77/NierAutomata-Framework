@@ -371,7 +371,22 @@ p:set_flying(<span class="kw">not</span> p:get_flight_unit())   <span class="com
   <div class="fn any"><div class="sig">e:get_meshes() &rarr; { {name, visible}, ... }<span class="tag any">ANY</span></div>
     <div class="what">The model's meshes in the game's order (e.g. A2: <code>Hair</code>, <code>Body</code>,
     <code>facial_normal</code>, <code>Cloth</code>, <code>facial_serious</code>, <code>DLC_Body</code>, <code>DLC_Cloth</code>)
-    and whether each is shown. Read-only: the player's meshes are reapplied from the outfit every frame.</div></div>
+    and whether each is shown. Model ids and every character's mesh list: <code>docs/models.md</code>.</div></div>
+
+  <div class="fn any"><div class="sig">e:set_mesh_visible(name, on) &rarr; bool &middot; e:clear_mesh_visible([name]) &middot; e:mesh_override(name) &rarr; bool | nil<span class="tag any">ANY</span></div>
+    <div class="what">Show or hide one mesh by name, on any character, NPC or enemy. The game rebuilds the player's
+    meshes from the outfit every frame; the framework writes your choice right after it, so it sticks and the outfit
+    logic keeps working for the other meshes. <code>false</code> if the entity has no such mesh.
+    <code>clear_mesh_visible(name)</code> gives one mesh back to the game, without a name all of them.
+    <code>mesh_override</code> is your choice (<code>nil</code> = the game decides). Kept until cleared, the entity
+    is destroyed or the scripts are reloaded. Only meshes: combining them is up to you (the game's helmet outfit
+    also hides <code>Hair</code> and <code>facial_normal</code>, or both show through each other).</div>
+    <pre><code><span class="kw">local</span> p = nier.get_player_entity()
+p:set_mesh_visible(<span class="str">"Eyemask"</span>, <span class="kw">false</span>)       <span class="com">-- 2B without the blindfold</span>
+p:set_mesh_visible(<span class="str">"Armor_Head"</span>, <span class="kw">true</span>)     <span class="com">-- helmet with any outfit...</span>
+p:set_mesh_visible(<span class="str">"Hair"</span>, <span class="kw">false</span>)          <span class="com">-- ...hiding what it covers</span>
+p:set_mesh_visible(<span class="str">"facial_normal"</span>, <span class="kw">false</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> outfit mixers (normal + DLC pieces), hiding accessories, helmet / mask toggles.</div></div>
 
   <div class="fn any"><div class="sig">e:get_bones() &rarr; {id, ...} &middot; e:get_bone_position(id) &rarr; x, y, z &middot; e:get_bone(id) &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">The skeleton of any character, enemy or NPC. A bone is named by the <b>id the game uses</b>

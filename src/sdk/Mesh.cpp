@@ -79,4 +79,13 @@ std::optional<uint32_t> find(uintptr_t model, std::string_view name) {
     }
     return std::nullopt;
 }
+
+bool set_visible(uintptr_t model, uint32_t index, bool visible) {
+    const auto states = model != 0 ? mem::safe_read<uintptr_t>(model + off::mesh_states) : std::nullopt;
+    const auto count = model != 0 ? mem::safe_read<int32_t>(model + off::mesh_count) : std::nullopt;
+    if (!states || !count || *states == 0 || *count <= 0 || *count > MAX_MESHES || index >= static_cast<uint32_t>(*count)) {
+        return false;
+    }
+    return mem::safe_write<int32_t>(*states + static_cast<uintptr_t>(index) * state_off::size + state_off::visible, visible ? 1 : 0);
+}
 } // namespace nierfw::sdk::mesh
