@@ -30,6 +30,17 @@ add_compile_options($<$<CXX_COMPILER_ID:MSVC>:/MP> $<$<CXX_COMPILER_ID:MSVC>:/ut
 
 include(cmake/Dependencies.cmake)
 
+# Native plugins of mods under development (gitignored mods/<mod>/, each its own repo): a mod with a CMakeLists.txt is
+# built with the framework. It lists its plugin DLL targets with
+#     set_property(GLOBAL APPEND PROPERTY NIERFW_MOD_PLUGINS <target>)
+# and nierfw-deploy copies them to the game's nierframework/plugins/. Before src/ so the deploy target sees them.
+file(GLOB _nierfw_mod_lists "${CMAKE_SOURCE_DIR}/mods/*/CMakeLists.txt")
+foreach(_list IN LISTS _nierfw_mod_lists)
+    get_filename_component(_dir "${_list}" DIRECTORY)
+    get_filename_component(_name "${_dir}" NAME)
+    add_subdirectory("${_dir}" "mods/${_name}")
+endforeach()
+
 add_subdirectory(src)
 add_subdirectory(examples/example_plugin)
 

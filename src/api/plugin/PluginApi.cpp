@@ -5,6 +5,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 #include <imgui.h>
 #include <spdlog/spdlog.h>
@@ -24,6 +25,7 @@
 #include "sdk/Rtti.hpp"
 #include "sdk/Objects.hpp"
 #include "sdk/ScriptCatalog.hpp"
+#include "sdk/Spawn.hpp"
 #include "ui/Renderer.hpp"
 
 #include "SehInvoke.hpp"
@@ -501,6 +503,40 @@ uint32_t api_get_text(const char* key, char* buffer, uint32_t size) {
     return copy_string(key != nullptr ? sdk::text::get(key).value_or("") : std::string{}, buffer, size);
 }
 
+// --- API 1.6 ---
+void api_set_model_override(uint32_t behavior, uint32_t visual, const uint32_t* extra, uint32_t extra_count) {
+    std::vector<uint32_t> ids{};
+    if (extra != nullptr) {
+        ids.assign(extra, extra + std::min<uint32_t>(extra_count, 64));
+    }
+    sdk::spawn::set_visual_override(behavior, visual, std::move(ids), sdk::spawn::Owner::Plugin);
+}
+
+void api_clear_model_overrides() {
+    sdk::spawn::clear_visual_overrides(sdk::spawn::Owner::Plugin);
+}
+
+bool api_is_model_loaded(uint32_t model) {
+    return sdk::spawn::model_loaded(model);
+}
+
+uint32_t api_spawn(const char* name, uint32_t model, uint32_t model2, const NierFWVec3* pos) {
+    if (name == nullptr || pos == nullptr) {
+        return 0;
+    }
+    return sdk::spawn::spawn(name, model, model2, sdk::Vector3f{pos->x, pos->y, pos->z}).value_or(0); // checks the game thread
+}
+
+uintptr_t api_script_function(const char* name) {
+    const auto cat = name != nullptr ? sdk::script::catalog() : nullptr;
+    const auto* fn = cat ? sdk::script::find_function(*cat, name) : nullptr;
+    return fn != nullptr ? fn->address : 0;
+}
+
+uintptr_t api_entity_get_behavior(uint32_t handle) {
+    return behavior_of(handle).value_or(0);
+}
+
 const NierFWFunctions g_functions{
     .size = sizeof(NierFWFunctions),
     .log = &api_log,
@@ -557,6 +593,12 @@ const NierFWFunctions g_functions{
     .inventory_add = &api_inventory_add,
     .item_get_name = &api_item_get_name,
     .get_text = &api_get_text,
+    .set_model_override = &api_set_model_override,
+    .clear_model_overrides = &api_clear_model_overrides,
+    .is_model_loaded = &api_is_model_loaded,
+    .spawn = &api_spawn,
+    .script_function = &api_script_function,
+    .entity_get_behavior = &api_entity_get_behavior,
 };
 } // namespace
 

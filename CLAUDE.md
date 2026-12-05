@@ -40,7 +40,7 @@ for testing, then published from their own repo).
 - C++20, MSVC, x64 only. Namespace `nierfw::` (sub-namespaces `nierfw::core`, `nierfw::sdk`, `nierfw::ui`, `nierfw::lua`).
 - Formatting: `.clang-format` (copied from AutomataMP: LLVM base, 4 spaces, 140 cols, `PointerAlignment: Left`).
 - Files: `PascalCase.hpp/.cpp` for classes; `snake_case` for functions and variables; `m_` prefix for members.
-- Logging via spdlog (`nierframework/log.txt`).
+- Logging via spdlog (`nierframework/log.txt`; the previous run's log is kept as `log.prev.txt`, read it after a crash + restart).
 - User-facing text (ImGui, log messages, config comments, MessageBoxes) is in English.
 
 ## Build
@@ -110,8 +110,8 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `nier.set_model_override(behavior, visual)` / `clear_model_overrides()` / `is_model_loaded(model)` (EXPERIMENTAL model swap, any thread:
   the EntitySpawn hook rewrites params +0x08 for that behavior, only once the visual's files are ready (ModelRequest/ModelIsReady
   anchors; the framework holds a reference, and each swapped entity holds its own until destroyed: the game holds none on a visual it did not ask for); applies at the next spawn. The visual's paired variant is loaded too, like the game does (ModelVariantTable {model, variant} while ModelVariantState != 0: 0x10100 -> 0x1010D; A2 crashed at +0x19378E without it); `extra` (3rd arg) = more models. Files the behavior looks up by its own name ("pl0000expinfo.csv"
-  = level/max-HP table, missing -> max HP 0 -> dying screen) are retried under the visual's prefix by the ResourceIndex hook
-  (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70); a file the visual lacks entirely (Commander/Anemone have no ExpInfo.csv) is served by the ResourceData/ResourceSize hooks (+0x26ADD0/+0x26B150) from the behavior's own models (ModelEntry +0x19BDC0, +0x38 = the .dat; 2B's 0x1000D pl000d.dat holds pl0000ExpInfo/BaseInfo.csv). Validated 2B -> 9S, A2, Anemone 0x11030, Commander 0x11020),
+  = level/max-HP table, missing -> max HP 0 -> dying screen) come from the behavior's own models when they have them (only the look changes: the Bunker NPC look gave 2B the NPC's max HP), otherwise are retried under the visual's prefix by the ResourceIndex hook
+  (+0x26B2C0, name -> index of a loaded dat; prefix from ModelName +0x84AD70); a file the visual lacks entirely (Commander/Anemone have no ExpInfo.csv) is served by the ResourceData/ResourceSize hooks (+0x26ADD0/+0x26B150) from the behavior's own models (ModelEntry +0x19BDC0, +0x38 = the .dat; 2B's 0x1000D pl000d.dat holds pl0000ExpInfo/BaseInfo.csv). Validated 2B -> 9S, A2, Anemone 0x11030, Commander 0x11020; [Debug] LogSpawns also logs every file a swapped entity looks up during its spawn and later (sdk::spawn::trace_lookup). Cloth pieces are NOT looked up there: the character's code loads only its own count by name suffix (+0x26AFB0; A2's 3rd piece at +0x429002), extra pieces of the look stay stiff),
   `nier.get_entity(handle)`, `nier.is_game_thread()`, `nier.time()`,
   `nier.data_dir()` (absolute path of `nierframework/`; scripts must use it for files, the working dir is not the game folder),
   `nier.config.load(name, defaults)/save(name, table)/path(name)` (src/api/lua/ConfigBindings: `nierframework/<name>.cfg`,
@@ -195,8 +195,11 @@ UiSelfTest + ForcePresentTick + test scripts in `tools/smoketest/scripts`). Run 
   export `nierfw_plugin_initialize(const NierFWPluginInitParam*)`; optional `nierfw_plugin_required_version`.
 - `NierFWFunctions` (C ABI, grows only at the end; check `size`): log, on_frame/on_draw_ui/on_update/
   on_entity_spawn/on_entity_destroy (+remove_callback), is_game_thread, is_menu_open, entity queries by handle,
-  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text and NierFWPlayerInfo.pod_levels/pod_skin (the struct grows: check `size`). API version 1.5.
+  get_anchor(name), shared ImGui context/allocators; 1.1 adds get_player_info / player_set_hp / player_set_money / player_set_pod_program / player_set_weapon; 1.2 adds player_set/get_god_mode, player_set_invincible, player_set/get_flashlight; 1.3 adds on_damage (queued, game thread), player_get_target, entity_set_hp; 1.4 adds virtual buttons / block_* (NIERFW_BUTTON_* = the game's bits), pod_get/set_position/clear_position/set_control/get_control, entity_set_position, entity_set/get_invincible; 1.5 adds inventory_count/inventory_add, item_get_name, get_text and NierFWPlayerInfo.pod_levels/pod_skin (the struct grows: check `size`); 1.6 adds set_model_override/clear_model_overrides/is_model_loaded (plugin rules are kept apart from Lua's: a script reload clears only Lua's, sdk::spawn::Owner), spawn, script_function(name) (native address from the script catalog) and entity_get_behavior (raw object). API version 1.6.
 - Plugin callbacks run SEH-guarded: a crashing callback is removed and logged. A crashing/failed init marks
   the plugin failed (shown in the Plugins tab).
 - Example: `examples/example_plugin` (deployed to the game's plugins folder by `nierfw-deploy`).
+- Plugins of mods under development: a `mods/<mod>/CMakeLists.txt` is added to the build (root CMakeLists) and lists its DLL
+  targets with `set_property(GLOBAL APPEND PROPERTY NIERFW_MOD_PLUGINS <target>)`; `nierfw-deploy` copies them to `plugins/`.
+  Real user: `mods/NierAutomata-ModelSwap` (real-time look swap: clone + Pl0000+0x10B64 cleared + setPlayerFromNPC + destroyBuddy).
   `tools/smoketest/crash_plugin` exists only for the smoke test.

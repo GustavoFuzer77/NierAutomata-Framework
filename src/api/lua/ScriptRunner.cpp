@@ -125,7 +125,7 @@ void ScriptRunner::unload_all() {
     core::pod::set_block_movement(false);
     core::pod::clear_position();
     core::mesh_override::clear_all();
-    sdk::spawn::clear_visual_overrides();
+    sdk::spawn::clear_visual_overrides(sdk::spawn::Owner::Lua); // a native plugin's rules stay
     g_rt.reset(); // destroys callbacks before the state that owns them (member order)
     m_scripts.clear();
 }

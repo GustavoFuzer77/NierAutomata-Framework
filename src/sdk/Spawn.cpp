@@ -9,7 +9,9 @@
 #include <cstring>
 #include <format>
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <spdlog/spdlog.h>
@@ -96,6 +98,14 @@ std::unordered_map<uint32_t, ModelRule> g_overrides; // behavior id -> rule
 // Swapped entities still alive -> the models they hold. The game holds no reference on a swapped visual (for it the
 // character is still its behavior's model): releasing ours while the entity lives unloads its files and crashes.
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_live;
+// [Debug] LogSpawns file-lookup trace (trace_lookup): resource sets of swapped entities, names already logged.
+std::mutex g_trace_mutex;
+std::unordered_set<uintptr_t> g_traced_sets;
+std::unordered_set<std::string> g_traced_names;
+std::atomic<bool> g_tracing{false};
+// Set on the spawning thread for the duration of a rewritten spawn: the entity looks its files up inside the spawn
+// call, before after_spawn knows its resource set.
+thread_local bool t_trace_spawn = false;
 
 std::string read_name(uintptr_t params) {
     const auto ptr = mem::safe_read<uintptr_t>(params + offsetof(Params, name));
@@ -171,7 +181,7 @@ std::optional<uint32_t> model_variant(uint32_t model) {
     return std::nullopt;
 }
 
-void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra) {
+void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra, Owner owner) {
     std::optional<ModelRule> old;
     if (visual != 0) { // the game loads a model's paired variant with it: A2's look crashes without 0x1010D
         auto models = extra;
@@ -185,7 +195,7 @@ void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_
             }
         }
     }
-    ModelRule rule{visual, std::move(extra)};
+    ModelRule rule{visual, std::move(extra), owner};
     {
         std::scoped_lock _{g_override_mutex};
         if (const auto it = g_overrides.find(behavior); it != g_overrides.end()) {
@@ -210,11 +220,18 @@ void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_
     spdlog::info("[Spawn] visual override {:#x} -> {:#x} (+{} extra)", behavior, visual, rule.extra.size());
 }
 
-void clear_visual_overrides() {
+void clear_visual_overrides(Owner owner) {
     std::unordered_map<uint32_t, ModelRule> old;
     {
         std::scoped_lock _{g_override_mutex};
-        old.swap(g_overrides);
+        for (auto it = g_overrides.begin(); it != g_overrides.end();) {
+            if (it->second.owner == owner) {
+                old.insert(*it);
+                it = g_overrides.erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
     for (const auto& [behavior, rule] : old) {
         for (const auto m : rule.models()) {
@@ -305,6 +322,21 @@ int32_t find_with_aliases(const char* name, int32_t (*find)(uintptr_t, const cha
         if (_strnicmp(name, a.from.c_str(), a.from.size()) != 0) {
             continue;
         }
+        // The character's own data first: a file its own models have (2B's pl000d.dat: pl0000ExpInfo.csv = level / max
+        // HP) stays missing here, so ResourceData / ResourceSize, which call this lookup, return 0 and their hooks serve
+        // it from those models (find_in_behavior_models). Otherwise the visual's table wins: the Bunker NPC look gave
+        // 2B the NPC's max HP. Only the look changes.
+        std::vector<uint32_t> own{a.behavior};
+        if (const auto v = model_variant(a.behavior)) {
+            own.push_back(*v);
+        }
+        for (const auto m : own) {
+            const auto dat = model_dat(m);
+            uintptr_t tmp[2]{dat, 0}; // the game's set layout: {.dat, .dtt}
+            if (dat != 0 && find(reinterpret_cast<uintptr_t>(tmp), name) != -1) {
+                return -1;
+            }
+        }
         const auto alt = a.to + (name + a.from.size());
         if (const auto r = find(set, alt.c_str()); r != -1) {
             if (g_alias_hits.fetch_add(1, std::memory_order_relaxed) < 32) {
@@ -391,11 +423,13 @@ Pending before_spawn(uintptr_t params) {
     p.rewritten = mem::safe_write<uint32_t>(params + offsetof(Params, model), rule->visual);
     if (p.rewritten) {
         p.models = rule->models();
+        t_trace_spawn = config::get().log_spawns;
     }
     return p;
 }
 
 void after_spawn(const Pending& p, uintptr_t entity) {
+    t_trace_spawn = false;
     if (p.params == 0) {
         return;
     }
@@ -416,6 +450,35 @@ void after_spawn(const Pending& p, uintptr_t entity) {
             std::scoped_lock _{g_override_mutex};
             g_live[handle] = p.models;
         }
+        // [Debug] LogSpawns: trace the files this entity looks up (its resource set = behavior + 0x5A0, the set the
+        // game's ResourceData / ResourceSize callers pass: "lea rcx, [rbp+0x5A0]").
+        if (config::get().log_spawns && entity != 0) {
+            if (const auto behavior = mem::safe_read<uintptr_t>(entity + Entity::OFFSET_BEHAVIOR); behavior && *behavior != 0) {
+                std::scoped_lock _{g_trace_mutex};
+                g_traced_sets.insert(*behavior + 0x5A0);
+                g_tracing = true;
+            }
+        }
     }
+}
+
+void trace_lookup(uintptr_t set, const char* name, int32_t found, int32_t result) {
+    if ((!t_trace_spawn && !g_tracing.load(std::memory_order_relaxed)) || name == nullptr) {
+        return;
+    }
+    std::scoped_lock _{g_trace_mutex};
+    if ((!t_trace_spawn && !g_traced_sets.contains(set)) || g_traced_names.size() >= 1000) {
+        return;
+    }
+    const auto raw = mem::safe_read<std::array<char, 64>>(reinterpret_cast<uintptr_t>(name));
+    if (!raw) {
+        return;
+    }
+    std::string n{raw->data(), strnlen(raw->data(), raw->size())};
+    if (!g_traced_names.insert(std::format("{:x}/{}", set, n)).second) {
+        return; // once per entity and name
+    }
+    spdlog::info("[Spawn] lookup set {:#x} '{}': {}", set, n,
+        found != -1 ? "found" : result != -1 ? "found through an alias" : "missing");
 }
 } // namespace nierfw::sdk::spawn

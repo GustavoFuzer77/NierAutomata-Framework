@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define NIERFW_API_VERSION_MAJOR 1
-#define NIERFW_API_VERSION_MINOR 5
+#define NIERFW_API_VERSION_MINOR 6
 
 typedef enum NierFWLogLevel {
     NIERFW_LOG_DEBUG = 1,
@@ -204,6 +204,21 @@ typedef struct NierFWFunctions {
                                                                       negative = remove, clamped to the item's max */
     uint32_t (*item_get_name)(int32_t item_id, char* buffer, uint32_t buffer_size); /* items, weapons, chips, programs */
     uint32_t (*get_text)(const char* key, char* buffer, uint32_t buffer_size);       /* any UI text by key */
+
+    /* --- Model swap, spawning, raw game objects (API 1.6; check size before using) ---
+       Same features as Lua's nier.set_model_override / clear_model_overrides / is_model_loaded / nier.spawn.
+       Plugin rules are kept apart from Lua's: a script reload does not clear them. */
+    void (*set_model_override)(uint32_t behavior, uint32_t visual, const uint32_t* extra, uint32_t extra_count); /* any thread;
+                                                     spawns of `behavior` get the look `visual` once its models are loaded;
+                                                     visual 0 removes the rule */
+    void (*clear_model_overrides)(void);           /* the plugins' rules only */
+    bool (*is_model_loaded)(uint32_t model);       /* any thread */
+    uint32_t (*spawn)(const char* name, uint32_t model, uint32_t model2, const NierFWVec3* pos); /* game thread; new handle
+                                                     or 0. EXPERIMENTAL (layout FROM AutomataMP) */
+    uintptr_t (*script_function)(const char* name); /* native address of a game script function ("Pl0000.setPlayerFromNPC"),
+                                                     0 if unknown; called as fn(object, args...) on the game thread */
+    uintptr_t (*entity_get_behavior)(uint32_t handle); /* the entity's behavior object (Pl0000*, EmBase*...), 0 if none.
+                                                     Raw game memory: read/write it with your own checks */
 } NierFWFunctions;
 
 typedef struct NierFWPluginInitParam {

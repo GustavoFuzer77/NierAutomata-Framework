@@ -36,13 +36,16 @@ bool model_loaded(uint32_t model);
 // The game's paired variant of a model (ModelVariantTable, 0x10100 -> 0x1010D), only while ModelVariantState != 0 (the
 // game's own condition); nullopt otherwise. set_visual_override adds the variants of the visual and extras by itself.
 std::optional<uint32_t> model_variant(uint32_t model);
+// Who set a rule: a Lua script reload clears only Lua's rules, a native plugin's stay.
+enum class Owner { Lua, Plugin };
 struct ModelRule {
     uint32_t visual{};
     std::vector<uint32_t> extra;
+    Owner owner{Owner::Lua};
     std::vector<uint32_t> models() const; // visual + extra
 };
-void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra = {});
-void clear_visual_overrides();
+void set_visual_override(uint32_t behavior, uint32_t visual, std::vector<uint32_t> extra = {}, Owner owner = Owner::Lua);
+void clear_visual_overrides(Owner owner);
 std::optional<ModelRule> visual_override(uint32_t behavior);
 // Called by the EntityTerminate hook (core/GameThread): drops the references of a swapped entity.
 void on_entity_destroyed(uint32_t handle);
@@ -75,4 +78,7 @@ struct Pending {
 };
 Pending before_spawn(uintptr_t params);
 void after_spawn(const Pending& p, uintptr_t entity);
+// [Debug] LogSpawns: called by the ResourceIndex hook with the game's result (`found`) and ours after the aliases
+// (`result`); logs once per name the files a swapped entity looks up in its own resource set. Any thread.
+void trace_lookup(uintptr_t set, const char* name, int32_t found, int32_t result);
 } // namespace nierfw::sdk::spawn

@@ -411,7 +411,7 @@ void bind_entities(sol::state& lua, sol::table nier) {
         }
         sdk::spawn::set_visual_override(static_cast<uint32_t>(behavior), static_cast<uint32_t>(visual), std::move(ids));
     };
-    nier["clear_model_overrides"] = [] { sdk::spawn::clear_visual_overrides(); };
+    nier["clear_model_overrides"] = [] { sdk::spawn::clear_visual_overrides(sdk::spawn::Owner::Lua); };
     // Are the model's files loaded (ModelIsLoaded anchor)? Any thread.
     nier["is_model_loaded"] = [](int64_t model) { return sdk::spawn::model_loaded(static_cast<uint32_t>(model)); };
     nier["get_entities"] = [](sol::optional<std::string> cls, sol::this_state ts) {

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <deque>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -62,6 +63,12 @@ void init(bool console, int level) {
     std::vector<spdlog::sink_ptr> sinks{};
 
     const auto file = paths::framework_dir() / L"log.txt";
+    // Keep the previous run's log (log.prev.txt): after a crash the game is usually restarted right away, and the new
+    // run would otherwise overwrite the evidence.
+    std::error_code ec{};
+    if (std::filesystem::exists(file, ec)) {
+        std::filesystem::copy_file(file, paths::framework_dir() / L"log.prev.txt", std::filesystem::copy_options::overwrite_existing, ec);
+    }
     try {
         sinks.push_back(std::make_shared<spdlog::sinks::basic_file_sink_mt>(file.wstring(), true));
     } catch (const spdlog::spdlog_ex&) {

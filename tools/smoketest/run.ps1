@@ -101,7 +101,7 @@ $required = @(
 )
 $required += @(
     "\[Plugin\] Loaded example_plugin\.dll",
-    "\[example_plugin\] initialized \(API 1\.5",
+    "\[example_plugin\] initialized \(API 1\.6",
     "\[example_plugin\] on_update ticks=5 game_thread=1",
     "\[example_plugin\] drew UI",
     "\[Plugin\] Loaded crash_plugin\.dll",

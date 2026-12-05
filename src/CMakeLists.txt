@@ -38,16 +38,21 @@ endif()
 # --- Deploy: copy the DLL and the nierframework/ data folder into the game dir ---
 if(NIERFW_DEPLOY)
     # Runs on every build (not only when the DLL relinks) so edited scripts/plugins are deployed too.
+    get_property(_mod_plugins GLOBAL PROPERTY NIERFW_MOD_PLUGINS)
+    set(_plugin_files "$<TARGET_FILE:example_plugin>")
+    foreach(_t IN LISTS _mod_plugins)
+        string(APPEND _plugin_files "$<SEMICOLON>$<TARGET_FILE:${_t}>")
+    endforeach()
     add_custom_target(nierfw-deploy ALL
         COMMAND ${CMAKE_COMMAND}
             -DDLL=$<TARGET_FILE:nierframework>
             -DSRC=${CMAKE_SOURCE_DIR}/data/nierframework
             "-DDST=${NIERFW_GAME_DIR}"
             -DMODS=${CMAKE_SOURCE_DIR}/mods
-            -DPLUGINS=$<TARGET_FILE:example_plugin>
+            "-DPLUGINS=${_plugin_files}"
             -P ${CMAKE_SOURCE_DIR}/cmake/Deploy.cmake
         COMMENT "Deploying NierFramework to ${NIERFW_GAME_DIR}"
         VERBATIM
     )
-    add_dependencies(nierfw-deploy nierframework example_plugin)
+    add_dependencies(nierfw-deploy nierframework example_plugin ${_mod_plugins})
 endif()

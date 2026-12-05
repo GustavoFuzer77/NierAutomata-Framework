@@ -81,9 +81,12 @@ int32_t resource_index_hook(uintptr_t set, const char* name) {
     const auto find = g_index_hook->original<decltype(&resource_index_hook)>();
     const auto r = find(set, name);
     if (r != -1 || !sdk::spawn::has_file_aliases()) {
+        sdk::spawn::trace_lookup(set, name, r, r);
         return r;
     }
-    return sdk::spawn::find_with_aliases(name, find, set);
+    const auto out = sdk::spawn::find_with_aliases(name, find, set);
+    sdk::spawn::trace_lookup(set, name, r, out);
+    return out;
 }
 
 // void* ResourceData(ResourceSet*, const char*) / uint32 ResourceSize(...): a file the visual lacks entirely comes from
