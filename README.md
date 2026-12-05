@@ -1,5 +1,8 @@
 # NierFramework
 
+## Mod page
+https://www.nexusmods.com/nierautomata/mods/858
+
 Modding framework for **NieR:Automata** (Steam, x64, DX11), inspired by
 [REFramework](https://github.com/praydog/REFramework). It loads as a proxy `dinput8.dll` and exposes
 the game to mods through Lua scripts (`nierframework/autorun/*.lua`) and a C API for native plugins.
