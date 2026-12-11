@@ -16,6 +16,8 @@ What mods can do today (full reference: [docs/lua-api.html](docs/lua-api.html)):
 - **Camera:** offset (distance, shoulder, height, pitch, yaw) and focus on any world point.
 - **Pod, inventory, game texts, location, game state / speed / flags** and the game's own script functions.
 - **Native plugins** through a stable C API (`include/nierframework/API.h`), plus an ImGui menu (**Insert**).
+- **Bigger memory pools** for large texture / model mods (`[Memory] LimitBreak=1` in `nierframework/config.ini`):
+  what Wolf's Limit Break does with a patched exe, done in memory at startup, so it survives game updates.
 
 Every game address is found at runtime (no hardcoded offsets), and features whose address is missing turn
 themselves off instead of crashing.

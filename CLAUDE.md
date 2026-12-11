@@ -166,6 +166,17 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
 - Example (full API reference in its header): `examples/lua/example.lua` (not deployed; loaded by the smoke test).
 - Modder-facing reference: `docs/lua-api.html` (modules, threads, examples, use cases). Update it with every Lua API change.
 
+## Memory pools (src/sdk/MemoryPools, src/core/MemoryPools)
+
+- The game creates its fixed-size memory pools once at startup (MemoryPoolSetup anchor +0x86B970: 5 roots
+  WORK/BUFFER/GPURW_BUFFER/FILE/TEXTURE, each = the sum of its pools, e.g. PL VRAM 200 MB in TEXTURE ROOT; names in r9,
+  size in `mov edx, imm32`). Large texture/model mods overflow them (garbled loading error); Wolf's Limit Break patched the exe.
+- `config.ini [Memory]`: `LimitBreak=1` (Wolf's sizes, read from its patched exe) and/or `<pool name>=<MB>`; only increases,
+  rounded to 64 KB, each root grows by its pools' growth and must stay <= 4 GB (imm32). Rewritten from **DllMain**
+  (dinput8.dll is a static import of the exe, so the game's code hasn't run yet): DllMain now runs config::load,
+  addresses::register_all and memory_pools::apply_at_startup before spawning the init thread; the outcome is logged
+  (`[Memory]`) once the log is open and shown in General > Diagnostics. `nierfw-analyze --pools` lists the pools and the preset's plan.
+
 ## Game thread (src/core/GameThread, EventBus)
 
 - `GameUpdate` (mid hook) is the preferred tick if it fires >= 10/s on one thread; otherwise Present is

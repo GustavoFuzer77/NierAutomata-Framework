@@ -6,6 +6,7 @@ add_executable(nierfw-analyze
     ${CMAKE_SOURCE_DIR}/src/core/Addresses.cpp
     ${CMAKE_SOURCE_DIR}/src/core/Memory.cpp
     ${CMAKE_SOURCE_DIR}/src/core/ScriptFunctionTable.cpp
+    ${CMAKE_SOURCE_DIR}/src/sdk/MemoryPools.cpp
     ${CMAKE_SOURCE_DIR}/src/sdk/Rtti.cpp
 )
 target_include_directories(nierfw-analyze PRIVATE ${CMAKE_SOURCE_DIR}/src)

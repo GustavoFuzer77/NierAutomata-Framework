@@ -61,6 +61,7 @@ inline core::Anchor* item_text_hash{};    // uint32(int item_id) -- hash of the 
 inline core::Anchor* text_hash{};         // uint32(const char* key) -- CRC32 of the lowercased key, & 0x7FFFFFFF
 inline core::Anchor* text_lookup{};
 inline core::Anchor* location_name_hash{}; // uint32(int location_id 0..0xD2, int 0, int 0) -- UI (MCD) text hash of its name
+inline core::Anchor* memory_pool_setup{};  // void() -- creates the game's fixed-size memory pools at startup (sdk/MemoryPools)
 inline core::Anchor* ui_text_resource{};   // Resource*(void*, const char* set_name) -- UI message set by name ("core"...)       // const wchar_t*(TextManager*, uint32 hash, int table 0..0x25)
 
 // VTables (MSVC RTTI) used to identify object types at runtime

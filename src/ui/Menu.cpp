@@ -19,6 +19,7 @@
 #include "core/GameThread.hpp"
 #include "core/ScriptFunctionTable.hpp"
 #include "core/HookManager.hpp"
+#include "core/MemoryPools.hpp"
 #include "core/Version.hpp"
 
 #include "Menu.hpp"
@@ -63,6 +64,29 @@ void draw_diagnostics() {
     } else {
         ImGui::Text("Script functions: %zu nodes, %zu point into code, list %s", summary.nodes, summary.functions_in_code,
             summary.cycle_closed ? "closed (circular)" : "NOT closed");
+    }
+
+    // Memory pool sizes ([Memory] in config.ini, applied at startup).
+    const auto& mem = core::memory_pools::status();
+    if (!mem.failure.empty()) {
+        ImGui::TextColored(RED, "Memory pools: not changed (%s)", mem.failure.c_str());
+    } else if (mem.applied) {
+        ImGui::Text("Memory pools: %zu sizes changed by [Memory] in config.ini", mem.patches.size());
+    } else {
+        ImGui::Text("Memory pools: game sizes");
+    }
+    if (ImGui::TreeNode("Memory pool sizes")) {
+        static std::vector<sdk::memory_pools::Pool> pools{}; // fixed after startup: parsed once the anchor is resolved
+        if (pools.empty()) {
+            pools = core::memory_pools::pools();
+        }
+        if (pools.empty()) {
+            ImGui::TextDisabled("Unavailable (MemoryPoolSetup anchor not found)");
+        }
+        for (const auto& p : pools) {
+            ImGui::Text("%s%-22s %9.2f MB", p.root ? "" : "  ", p.name.c_str(), p.size / 1048576.0);
+        }
+        ImGui::TreePop();
     }
 }
 

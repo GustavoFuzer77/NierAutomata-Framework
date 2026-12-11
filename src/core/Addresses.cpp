@@ -311,6 +311,16 @@ void register_all(core::AnchorResolver& r) {
                            .via(Strategy::pattern("33 D2 E9 ? ? ? ? 48 8D 50 04 E9").rip(3))
                            .via(Strategy::pattern("48 8B 8E 90 04 00 00 48 8B 01 FF 50 40 48 8B D0 E8").rip(17));
 
+    // --- Memory pools ------------------------------------------------------------------------------------
+    // NierFramework reversing (build 0x6AC89519, 2026-12-11, compared with Wolf's Limit Break's patched exe):
+    // the startup function that creates the game's fixed-size memory pools, each with its name in r9
+    // ("TEXTURE ROOT", "PL VRAM", ...) and its size in `mov edx, imm32` (see sdk/MemoryPools.hpp).
+    // Runs once, before the first Present: core/MemoryPools resolves this anchor from DllMain.
+    // Primary: the function referencing "TEXTURE ROOT". Fallback: the one referencing "PL VRAM" (every xref).
+    memory_pool_setup = &r.add("MemoryPoolSetup", AnchorKind::Function, "NierFramework reversing (build 0x6AC89519)")
+                            .via(Strategy::string_ref("TEXTURE ROOT").function_start())
+                            .via(Strategy::string_ref("PL VRAM", true).function_start());
+
     // --- Inventory --------------------------------------------------------------------------------------
     // NierFramework reversing (build 0x6AC89519, 2026-12-03, static + live check against the item menu): the item
     // list is 456 slots {int32 id (-1 = empty), uint32 flags, int32 count}; the game reaches slot i through

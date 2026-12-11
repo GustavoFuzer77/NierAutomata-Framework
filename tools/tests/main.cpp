@@ -1,6 +1,7 @@
 // nierfw-tests: unit tests for game-independent code. Exit code 0 = all passed.
 
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -15,6 +16,7 @@
 #include "core/ScriptFunctionTable.hpp"
 #include "nierframework/API.h"
 #include "sdk/Enums.hpp"
+#include "sdk/MemoryPools.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptSignature.hpp"
 #include "sdk/Skeleton.hpp"
@@ -222,6 +224,101 @@ void test_enums() {
     check(!en::name_of(en::action, 12345), "enum name lookup of an unknown value");
 }
 
+// Synthetic MemoryPoolSetup: two roots (one in the first root's instruction order) and three pools.
+void test_memory_pools() {
+    namespace mp = nierfw::sdk::memory_pools;
+    std::vector<uint8_t> buf(0x400, 0xCC);
+    const auto base = reinterpret_cast<uintptr_t>(buf.data());
+    size_t at = 0;
+    const auto emit = [&](std::initializer_list<uint8_t> bytes) {
+        for (const auto b : bytes) {
+            buf[at++] = b;
+        }
+    };
+    const auto rel = [&](size_t target, size_t insn_len) {
+        const auto v = static_cast<int32_t>(static_cast<int64_t>(target) - static_cast<int64_t>(at + insn_len));
+        std::memcpy(&buf[at + insn_len - 4], &v, 4);
+    };
+    const auto lea = [&](uint8_t rex, uint8_t modrm, size_t target) {
+        emit({rex, 0x8D, modrm, 0, 0, 0, 0});
+        at -= 7;
+        rel(target, 7);
+        at += 7;
+    };
+    const auto mov_edx = [&](uint32_t v) {
+        emit({0xBA, 0, 0, 0, 0});
+        std::memcpy(&buf[at - 4], &v, 4);
+    };
+    const auto call = [&](size_t target) {
+        emit({0xE8, 0, 0, 0, 0});
+        at -= 5;
+        rel(target, 5);
+        at += 5;
+    };
+    const auto name = [&](size_t off, const char* text) { std::memcpy(&buf[off], text, std::strlen(text) + 1); };
+    name(0x300, "ROOT A");
+    name(0x310, "ROOT B");
+    name(0x320, "A1");
+    name(0x330, "A2");
+    name(0x340, "B1");
+    const size_t obj_a = 0x380, obj_b = 0x390, create_root = 0x3F0, create_pool = 0x3F8;
+
+    lea(0x4C, 0x0D, 0x300); // ROOT A: lea r9 / xor r8d, r8d / mov edx / lea rcx / call
+    emit({0x45, 0x33, 0xC0});
+    mov_edx(0x01000000);
+    lea(0x48, 0x0D, obj_a);
+    call(create_root);
+    emit({0x85, 0xC0});     // test eax, eax (in between, like the game's checks)
+    lea(0x4C, 0x0D, 0x310); // ROOT B: lea r9 / mov edx / mov r8d, 1 / lea rcx / call
+    mov_edx(0x02000000);
+    emit({0x41, 0xB8, 1, 0, 0, 0});
+    lea(0x48, 0x0D, obj_b);
+    call(create_root);
+    const auto pool = [&](size_t nm, uint32_t size, size_t parent, size_t obj) {
+        lea(0x4C, 0x0D, nm);
+        mov_edx(size);
+        lea(0x4C, 0x05, parent);
+        lea(0x48, 0x0D, obj);
+        call(create_pool);
+    };
+    pool(0x320, 0x00800000, obj_a, 0x3A0);
+    pool(0x330, 0x00800000, obj_a, 0x3A8);
+    pool(0x340, 0x02000000, obj_b, 0x3B0);
+
+    std::string error{};
+    const auto pools = mp::parse(base, base + 0x200, &error);
+    check(pools.size() == 5 && error.empty(), "memory pools: 2 roots + 3 pools parsed");
+    if (pools.size() != 5) {
+        return;
+    }
+    check(pools[0].root && pools[0].name == "ROOT A" && pools[0].size == 0x01000000, "memory pools: root in the first root's order");
+    check(pools[1].root && pools[1].name == "ROOT B", "memory pools: root with mov r8d");
+    check(!pools[2].root && pools[2].parent == base + obj_a && pools[4].parent == base + obj_b, "memory pools: pools point at their root");
+    check(*reinterpret_cast<const uint32_t*>(pools[3].size_site) == 0x00800000, "memory pools: size site is the imm32");
+
+    auto plan = mp::plan(pools, {{"A1", 12.0}});
+    check(plan.patches.size() == 2 && plan.warnings.empty(), "memory pools: one pool + its root");
+    if (plan.patches.size() == 2) {
+        check(plan.patches[0].name == "A1" && plan.patches[0].new_size == 0x00C00000, "memory pools: pool grows");
+        check(plan.patches[1].name == "ROOT A" && plan.patches[1].new_size == 0x01400000, "memory pools: root grows by the same amount");
+    }
+    plan = mp::plan(pools, {{"A1", 8.01}, {"A2", 9.0}});
+    check(plan.patches.size() == 3 && plan.patches[0].new_size == 0x00810000, "memory pools: rounded up to 64 KB");
+    if (plan.patches.size() == 3) {
+        check(plan.patches[2].new_size == 0x01000000 + 0x10000 + 0x100000, "memory pools: root grows by the sum of its pools");
+    }
+    plan = mp::plan(pools, {{"A1", 4.0}, {"ROOT B", 100.0}, {"NOPE", 10.0}});
+    check(plan.patches.empty() && plan.warnings.size() == 3, "memory pools: smaller / root / unknown requests ignored");
+    plan = mp::plan(pools, {{"A1", 4090.0}, {"B1", 64.0}});
+    check(plan.patches.size() == 2 && plan.patches[0].name == "B1" && plan.warnings.size() == 1, "memory pools: a root over 4 GB is refused");
+    check(mp::plan(pools, mp::limit_break_preset()).warnings.size() == 8, "memory pools: preset names unknown in the synthetic code");
+
+    check(mp::parse(base + 0x200, base + 0x300, nullptr).empty(), "memory pools: nothing found -> empty");
+
+    pool(0x320, 0x00100000, 0x3C0, 0x3B8); // a pool whose parent is not a root
+    check(mp::parse(base, base + 0x200, &error).empty() && !error.empty(), "memory pools: pool of an unknown root -> empty");
+}
+
 int main() {
     spdlog::set_default_logger(std::make_shared<spdlog::logger>("tests", std::make_shared<spdlog::sinks::null_sink_mt>()));
 
@@ -232,6 +329,7 @@ int main() {
     test_script_signature();
     test_skeleton_lookup();
     test_enums();
+    test_memory_pools();
 
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;

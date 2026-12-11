@@ -26,7 +26,7 @@ foreach ($plugin in @("build\examples\example_plugin\$Config\example_plugin.dll"
     if (!(Test-Path $path)) { Write-Host "Missing $path (build first)"; exit 2 }
     Copy-Item $path (Join-Path $fw "plugins")
 }
-"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
+"[General]`r`nConsole=0`r`nLogLevel=1`r`n[Debug]`r`nUiSelfTest=1`r`nForcePresentTick=1`r`nMenuOpenOnStart=1`r`n[Memory]`r`nLimitBreak=1`r`n" | Set-Content -Encoding ascii (Join-Path $fw "config.ini")
 
 $p = Start-Process -FilePath $exe -ArgumentList "`"$dll`"" -WorkingDirectory $bin -PassThru -Wait -NoNewWindow
 $log = Get-Content (Join-Path $fw "log.txt") -Raw
@@ -61,6 +61,7 @@ $required = @(
     "SMOKETEST player setters on game thread =\s+false\s+false",
     "SMOKETEST equipment setters on game thread =\s+false\s+false\s+false",
     "SMOKETEST equipment bad args rejected =\s+true\s+true\s+true\s+true\s+true",
+    "\[Memory\] pool sizes not changed: MemoryPoolSetup anchor not found \(the game keeps its own sizes\)",
     "\[Lua\] Loaded zz_test_inventory\.lua",
     "SMOKETEST inventory =\s+0\s+nil\s+nil\s+nil",
     "SMOKETEST location =\s+nil",

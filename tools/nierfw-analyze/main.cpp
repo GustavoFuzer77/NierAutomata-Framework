@@ -8,6 +8,8 @@
 // Usage: nierfw-analyze.exe [path\to\NieRAutomata.exe]
 //        nierfw-analyze.exe --verify [...]  also runs every fallback strategy on its own and checks
 //                                           that it finds the same address as the resolved anchor
+//        nierfw-analyze.exe --pools [...]   lists the game's memory pools (MemoryPoolSetup) and what
+//                                           [Memory] LimitBreak=1 would change
 // Exit code: 0 = all OK (with --verify: every strategy agrees), 1 = failure, 2 = could not map the exe.
 
 #include <cstdio>
@@ -23,6 +25,7 @@
 #include <utility/Scan.hpp>
 
 #include "core/Addresses.hpp"
+#include "sdk/MemoryPools.hpp"
 #include "sdk/Rtti.hpp"
 #include "core/AnchorResolver.hpp"
 
@@ -102,12 +105,52 @@ static void print_disasm(HMODULE module, uintptr_t rva, size_t count) {
     }
 }
 
+// --pools: the memory pools created by MemoryPoolSetup (sdk/MemoryPools), and the LimitBreak preset's plan.
+static bool print_pools(HMODULE module) {
+    namespace mp = nierfw::sdk::memory_pools;
+    const auto anchor = nierfw::addresses::memory_pool_setup;
+    if (anchor == nullptr || !anchor->ok()) {
+        std::printf("\nMemory pools: MemoryPoolSetup not resolved\n");
+        return false;
+    }
+    const auto start = *anchor->get();
+    DWORD64 image_base{};
+    const auto fn = RtlLookupFunctionEntry(start, &image_base, nullptr);
+    if (fn == nullptr || image_base + fn->BeginAddress != start) {
+        std::printf("\nMemory pools: MemoryPoolSetup has no unwind entry\n");
+        return false;
+    }
+    std::string error{};
+    const auto pools = mp::parse(start, image_base + fn->EndAddress, &error);
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    std::printf("\nMemory pools (MemoryPoolSetup +0x%llX, %zu found)%s%s\n", static_cast<unsigned long long>(start - base), pools.size(),
+        error.empty() ? "" : ": ", error.c_str());
+    for (const auto& p : pools) {
+        std::string parent{};
+        for (const auto& r : pools) {
+            parent = (r.root && r.object == p.parent) ? r.name : parent;
+        }
+        std::printf("  %-4s %-22s %9.2f MB  imm @ +0x%llX  %s\n", p.root ? "ROOT" : "", p.name.c_str(), p.size / 1048576.0,
+            static_cast<unsigned long long>(p.size_site - base), parent.c_str());
+    }
+    const auto plan = mp::plan(pools, mp::limit_break_preset());
+    std::printf("\nLimitBreak=1 would change:\n");
+    for (const auto& c : plan.patches) {
+        std::printf("  %-22s %9.2f MB -> %9.2f MB\n", c.name.c_str(), c.old_size / 1048576.0, c.new_size / 1048576.0);
+    }
+    for (const auto& w : plan.warnings) {
+        std::printf("  warning: %s\n", w.c_str());
+    }
+    return !pools.empty() && plan.warnings.empty() && !plan.patches.empty();
+}
+
 int wmain(int argc, wchar_t** argv) {
     auto logger = spdlog::stdout_color_mt("nierfw-analyze");
     logger->set_pattern("%^%v%$");
     spdlog::set_default_logger(logger);
 
     bool verify = false;
+    bool pools = false;
     std::optional<uintptr_t> xrefs_rva{};
     std::optional<uintptr_t> disasm_rva{};
     size_t disasm_count{};
@@ -115,6 +158,8 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::wstring_view{argv[i]} == L"--verify") {
             verify = true;
+        } else if (std::wstring_view{argv[i]} == L"--pools") {
+            pools = true;
         } else if (std::wstring_view{argv[i]} == L"--xrefs" && i + 1 < argc) {
             xrefs_rva = std::wcstoull(argv[++i], nullptr, 16);
         } else if (std::wstring_view{argv[i]} == L"--disasm" && i + 2 < argc) {
@@ -187,6 +232,10 @@ int wmain(int argc, wchar_t** argv) {
             chain += (chain.empty() ? "" : " : ") + b;
         }
         std::printf("  %-24s %s\n", a.name().c_str(), chain.c_str());
+    }
+
+    if (pools && !print_pools(module)) {
+        ++failed;
     }
 
     if (verify) {

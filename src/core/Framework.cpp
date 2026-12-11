@@ -13,6 +13,7 @@
 #include "PodHooks.hpp"
 #include "GameThread.hpp"
 #include "InputHooks.hpp"
+#include "MemoryPools.hpp"
 #include "Log.hpp"
 #include "Paths.hpp"
 #include "Version.hpp"
@@ -43,11 +44,12 @@ void on_present(IDXGISwapChain* swapchain) {
 
 Framework::Framework(HMODULE self)
     : m_self{self} {
-    config::load();
+    // config::load() and addresses::register_all() already ran in DllMain.
     log::init(config::get().console, config::get().log_level);
 
     spdlog::info("NierFramework {} starting (built {} {})", NIERFW_VERSION_STRING, __DATE__, __TIME__);
     read_game_info();
+    core::memory_pools::log_startup_report();
 
     if (loader::load_original_dinput8() != nullptr) {
         spdlog::info("Original dinput8.dll loaded");
@@ -56,9 +58,6 @@ Framework::Framework(HMODULE self)
     }
 
     g_first_present_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-
-    auto& anchors = core::AnchorResolver::get();
-    addresses::register_all(anchors);
 
     ui::install_cursor_hooks();
     core::input::install_hooks();
