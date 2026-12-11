@@ -7,9 +7,18 @@ Modding framework for **NieR:Automata** (Steam, x64, DX11), inspired by
 [REFramework](https://github.com/praydog/REFramework). It loads as a proxy `dinput8.dll` and exposes
 the game to mods through Lua scripts (`nierframework/autorun/*.lua`) and a C API for native plugins.
 
-> Status: early development. Working: proxy loader, ImGui menu (Insert), runtime anchors, entity explorer
-> with RTTI classes, Lua scripting (`nierframework/autorun`), native plugins (`nierframework/plugins`, C API in
-> `include/nierframework/API.h`), input blocking while the menu is open.
+What mods can do today (full reference: [docs/lua-api.html](docs/lua-api.html)):
+
+- **Player:** stats, HP / money / weapons / Pod programs, god mode, costumes, 2B / 9S swap, flight unit, virtual
+  buttons and input blocking.
+- **Entities:** list / spawn, HP, position, invincibility, damage events, meshes, animations (read / play),
+  actions, bones, model swap.
+- **Camera:** offset (distance, shoulder, height, pitch, yaw) and focus on any world point.
+- **Pod, inventory, game texts, location, game state / speed / flags** and the game's own script functions.
+- **Native plugins** through a stable C API (`include/nierframework/API.h`), plus an ImGui menu (**Insert**).
+
+Every game address is found at runtime (no hardcoded offsets), and features whose address is missing turn
+themselves off instead of crashing.
 
 ## Build
 

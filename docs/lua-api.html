@@ -524,7 +524,8 @@ nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <
 <section id="camera">
   <h2>Camera</h2>
   <p class="lead">Applied after the game computes the camera, only in normal gameplay (paused in menus, loading,
-  cutscenes and special camera modes). Cleared on script reload. The mouse / stick keep rotating the camera.
+  cutscenes and special camera modes such as side-view sections, i.e. <code>get().mode</code> other than 0).
+  Cleared on script reload. The mouse / stick keep rotating the camera.
   The game's own rotation is always kept: move the camera with focus + offset (orbit a point), not by placing it
   yourself, because the game drifts its camera toward the rendered one.</p>
 
@@ -715,8 +716,23 @@ nier.on_frame(<span class="kw">function</span>()
     nier.camera.set_focus(pod.position.x, pod.position.y, pod.position.z)
     nier.camera.set_offset(<span class="num">4.5</span> / cam.distance, <span class="num">0</span>, <span class="num">0.5</span>)   <span class="com">-- 4.5 m away, 0.5 m higher</span>
 <span class="kw">end</span>)</code></pre>
-    <div class="uses">Two mods setting the offset at the same time fight over it: the last one each frame wins
-    (scripts run in alphabetical order).</div></div>
+    <div class="uses">Offsets of several scripts are combined (distance scales multiply, the rest adds up); the
+    focus belongs to the last script that set it.</div></div>
+
+  <div class="fn"><div class="sig">Camera from a fixed angle on a bone (e.g. while climbing a ladder)</div>
+<pre><code><span class="com">-- pitch is added to the game's angle; to get a FIXED angle, subtract the game's angle every frame</span>
+<span class="kw">local</span> ANGLE = <span class="num">-60</span>   <span class="com">-- degrees, negative = from below looking up</span>
+nier.on_frame(<span class="kw">function</span>()
+    <span class="kw">local</span> p, me, cam = nier.get_player(), nier.get_player_entity(), nier.camera.get()
+    <span class="kw">if not</span> (p <span class="kw">and</span> me <span class="kw">and</span> cam) <span class="kw">or</span> p.action_state ~= <span class="num">59</span> <span class="kw">then</span>   <span class="com">-- 59 = on a ladder</span>
+        nier.camera.clear_focus(); nier.camera.clear_offset(); <span class="kw">return</span>
+    <span class="kw">end</span>
+    <span class="kw">local</span> dx, dy, dz = cam.position.x - cam.target.x, cam.position.y - cam.target.y, cam.position.z - cam.target.z
+    <span class="kw">local</span> game_angle = math.deg(math.atan(dy, math.sqrt(dx * dx + dz * dz)))
+    nier.camera.set_focus(me:get_bone_position(<span class="num">0x000</span>))   <span class="com">-- hips</span>
+    nier.camera.set_offset{ distance = <span class="num">0.7</span>, pitch = ANGLE - game_angle, yaw = <span class="num">30</span> }
+<span class="kw">end</span>)</code></pre>
+    <div class="uses">Smooth the transition in and out (lerp the focus point and the offset) for a polished result.</div></div>
 
   <div class="fn"><div class="sig">Challenge: no evading</div>
 <pre><code><span class="com">-- the evade button does nothing; everything else still works through remapping</span>
@@ -734,7 +750,8 @@ nier.on_update(<span class="kw">function</span>()
   <h2>Value reference</h2>
   <table>
     <tr><th>Field</th><th>Values</th></tr>
-    <tr><td><code>get_player().action_state</code></td><td>0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack</td></tr>
+    <tr><td><code>get_player().action_state</code></td><td>0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack, 59 on a ladder</td></tr>
+    <tr><td><code>get_player().action_substate</code> on a ladder (59)</td><td>0 grab from below, 3 hanging, 4 climbing up or down, 5..8 getting on at the top, 5/6/10 getting off at the top (10 = last step); jumping off goes to 6 / 11</td></tr>
     <tr><td><code>get_player().character</code></td><td>"2B", "9S", "A2", "unknown"</td></tr>
     <tr><td><code>get_player().pod</code></td><td>"A", "B", "C" (active Pod)</td></tr>
     <tr><td>Pod program ids</td><td>0 none, 1..24 (1 = Laser, 13 = Mirage, 24 = Scanner)</td></tr>
