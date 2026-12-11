@@ -9,7 +9,7 @@ add_executable(nierfw-tests
     ${CMAKE_SOURCE_DIR}/src/sdk/Rtti.cpp
     ${CMAKE_SOURCE_DIR}/src/sdk/ScriptSignature.cpp
 )
-target_include_directories(nierfw-tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(nierfw-tests PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/include)
 target_link_libraries(nierfw-tests PRIVATE kananlib spdlog::spdlog)
 target_compile_definitions(nierfw-tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(nierfw-tests PRIVATE /EHa /W4 /permissive- /external:anglebrackets /external:W0)

@@ -142,6 +142,9 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera
   tab experiment overrides it. Real user: the Camera Tweaks mod (`mods/NierAutomata-CameraTweaks`, own repo).
+- `nier.enums.action/ladder/camera_mode/flag` + `nier.enums.name(kind, value)` (src/api/lua/EnumBindings, values in src/sdk/Enums.hpp:
+  ONLY values seen in game; the C header repeats them as NIERFW_ACTION_* / NIERFW_LADDER_* / NIERFW_CAMERA_MODE_* and nierfw-tests
+  checks both agree). get_player has `action_name`; nier.game.flag/set_flag also take a nier.enums.flag entry.
 - `nier.game.location()` -> id, name / `location_name(id)` (CurrentLocation anchor +0x1494A04 = the id the loading screen
   names, several ids per area; name = LocationNameHash(id, 0, 0) looked up in the UI texts). UI texts = MCD message sets
   (src/sdk/UiText: UiTextResource anchor finds a set by name, MCD at resource+0x10, format in UiText.hpp; 2025/2025

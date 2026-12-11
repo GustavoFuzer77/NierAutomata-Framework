@@ -7,6 +7,7 @@
 #include "core/GameThread.hpp"
 #include "core/Memory.hpp"
 #include "core/Paths.hpp"
+#include "sdk/Enums.hpp"
 #include "sdk/GameText.hpp"
 #include "sdk/Offsets.hpp"
 #include "sdk/Player.hpp"
@@ -14,6 +15,7 @@
 #include "CameraBindings.hpp"
 #include "ConfigBindings.hpp"
 #include "EntityBindings.hpp"
+#include "EnumBindings.hpp"
 #include "GameBindings.hpp"
 #include "InventoryBindings.hpp"
 #include "LuaUtil.hpp"
@@ -83,6 +85,7 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
     bind_game(lua, nier);
     bind_config(lua, nier);
     bind_inventory(lua, nier);
+    bind_enums(lua, nier);
 
     // Seconds (monotonic clock, fractional) for timing in scripts: speeds, cooldowns, blends.
     nier["time"] = [] {
@@ -133,6 +136,9 @@ void bind_nier(sol::state& lua, BindingContext ctx) {
         // sdk::offsets::Pl0000::action_state for the values mapped so far.
         if (const auto s = mem::safe_read<uint32_t>(player->behavior() + sdk::offsets::Pl0000::action_state)) {
             t["action_state"] = *s;
+            if (const auto n = sdk::enums::name_of(sdk::enums::action, static_cast<int32_t>(*s))) {
+                t["action_name"] = std::string{*n}; // nier.enums.action key; nil for values not named yet
+            }
         }
         if (const auto s = mem::safe_read<uint32_t>(player->behavior() + sdk::offsets::Pl0000::action_substate)) {
             t["action_substate"] = *s;

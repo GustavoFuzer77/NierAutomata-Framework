@@ -109,6 +109,28 @@ typedef void (*NierFWDamageCallback)(const NierFWDamageEvent* e, void* user);
 #define NIERFW_BUTTON_POD_FIRE 0x40u
 #define NIERFW_BUTTON_EVADE 0x80u
 
+/* Named game values (same as Lua nier.enums; only values observed in game). Action of a playable character =
+   behavior + 0x670 (int32; entity_get_behavior), substate = behavior + 0x674. Enemies use their own numbering. */
+#define NIERFW_ACTION_IDLE 0
+#define NIERFW_ACTION_MOVE 2
+#define NIERFW_ACTION_RUN 3
+#define NIERFW_ACTION_JUMP 5
+#define NIERFW_ACTION_FALL 11
+#define NIERFW_ACTION_LIGHT_ATTACK 16
+#define NIERFW_ACTION_EVADE 18
+#define NIERFW_ACTION_HEAVY_ATTACK 20
+#define NIERFW_ACTION_LADDER 59
+#define NIERFW_ACTION_FLIGHT_UNIT 132
+#define NIERFW_ACTION_POD_MOVE 0xC5
+/* substates of NIERFW_ACTION_LADDER */
+#define NIERFW_LADDER_GRAB 0
+#define NIERFW_LADDER_HANG 3
+#define NIERFW_LADDER_CLIMB 4
+#define NIERFW_LADDER_LAST_STEP_TOP 10
+/* camera mode (cCameraGame + 0x390); the framework's camera offset only applies in NORMAL */
+#define NIERFW_CAMERA_MODE_NORMAL 0
+#define NIERFW_CAMERA_MODE_SIDE_VIEW 3
+
 /* API 1.4: one of the controlled character's Pods. */
 typedef struct NierFWPodInfo {
     int32_t index;       /* 0 = A, 1 = B, 2 = C */

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <format>
+#include <utility>
 
 #include "core/GameThread.hpp"
 #include "sdk/GameState.hpp"
@@ -17,6 +18,23 @@ sdk::game::FlagGroup group_or_throw(const std::string& name) {
         throw sol::error{std::format("unknown flag group '{}' (use \"STA\", \"STP\", \"GAME\" or \"DISP\")", name)};
     }
     return *g;
+}
+
+// (group, bit) from either ("GAME", 24) or a nier.enums.flag entry { group = "GAME", bit = 24 }.
+std::pair<sdk::game::FlagGroup, uint32_t> flag_args(const char* fn, const sol::object& group, sol::optional<uint32_t> bit) {
+    if (group.is<sol::table>()) {
+        const sol::table t = group.as<sol::table>();
+        const sol::optional<std::string> g = t["group"];
+        const sol::optional<uint32_t> b = t["bit"];
+        if (!g || !b) {
+            throw sol::error{std::format("{}: a flag table needs `group` and `bit` (use nier.enums.flag.*)", fn)};
+        }
+        return {group_or_throw(*g), *b};
+    }
+    if (!group.is<std::string>() || !bit) {
+        throw sol::error{std::format("{}: expected (group, bit) or a nier.enums.flag entry", fn)};
+    }
+    return {group_or_throw(group.as<std::string>()), *bit};
 }
 
 const char* type_name(sdk::script::Type t) {
@@ -105,9 +123,10 @@ void bind_game(sol::state& lua, sol::table nier) {
     game["get_character_speed"] = game["get_speed"];
     game["set_character_speed"] = game["set_speed"];
 
-    // nier.game.flag("STP", 176) -> boolean (nil if unavailable / out of range)
-    game["flag"] = [](const std::string& group, uint32_t bit) -> sol::optional<bool> {
-        const auto v = sdk::game::flag(group_or_throw(group), bit);
+    // nier.game.flag("STP", 176) or nier.game.flag(nier.enums.flag.LOADING) -> boolean (nil if unavailable / out of range)
+    game["flag"] = [](sol::object group, sol::optional<uint32_t> bit) -> sol::optional<bool> {
+        const auto [g, b] = flag_args("nier.game.flag", group, bit);
+        const auto v = sdk::game::flag(g, b);
         return v ? sol::optional<bool>{*v} : sol::nullopt;
     };
 
@@ -122,11 +141,26 @@ void bind_game(sol::state& lua, sol::table nier) {
         return t;
     };
 
-    // nier.game.set_flag("DISP", n, true) -- game thread only; same as the game's MiscState.<GROUP>_ON/OFF.
-    game["set_flag"] = [](const std::string& group, uint32_t bit, bool on) {
-        const auto g = group_or_throw(group);
+    // nier.game.set_flag("DISP", n, true) or set_flag(nier.enums.flag.X, true) -- game thread only; same as the game's
+    // MiscState.<GROUP>_ON/OFF.
+    game["set_flag"] = [](sol::object group, sol::object bit_or_on, sol::optional<bool> on_arg) {
+        uint32_t bit_in = 0;
+        bool on = false;
+        if (group.is<sol::table>()) {
+            if (!bit_or_on.is<bool>()) {
+                throw sol::error{"nier.game.set_flag(flag, on): `on` must be a boolean"};
+            }
+            on = bit_or_on.as<bool>();
+        } else {
+            if (!bit_or_on.is<uint32_t>() || !on_arg) {
+                throw sol::error{"nier.game.set_flag(group, bit, on): bit must be a number and on a boolean"};
+            }
+            bit_in = bit_or_on.as<uint32_t>();
+            on = *on_arg;
+        }
+        const auto [g, bit] = flag_args("nier.game.set_flag", group, group.is<sol::table>() ? sol::nullopt : sol::optional<uint32_t>{bit_in});
         if (bit >= sdk::game::group_bits(g)) {
-            throw sol::error{std::format("set_flag: bit {} out of range for {} (0..{})", bit, group, sdk::game::group_bits(g) - 1)};
+            throw sol::error{std::format("set_flag: bit {} out of range for {} (0..{})", bit, sdk::game::group_name(g), sdk::game::group_bits(g) - 1)};
         }
         if (!sdk::game::set_flag(g, bit, on)) {
             throw sol::error{"set_flag: must be called on the game thread (on_update) with the GameFlags anchor resolved"};

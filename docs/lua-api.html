@@ -77,6 +77,7 @@
   <a href="#script">Game functions</a>
   <a href="#ui">UI (ImGui)</a>
   <a href="#utils">Utilities</a>
+  <a href="#enums">Enums (named values)</a>
   <div class="sub">More</div>
   <a href="#recipes">Recipes</a>
   <a href="#values">Value reference</a>
@@ -169,7 +170,9 @@ nier.on_update(<span class="kw">function</span>()
 
   <div class="fn any"><div class="sig">nier.get_player() &rarr; table | nil<span class="tag any">ANY</span></div>
     <div class="what">Snapshot: <code>position {x,y,z}</code>, <code>facing</code>, <code>character</code> ("2B"/"9S"/"A2"),
-    <code>hp</code>, <code>hp_max</code>, <code>level</code>, <code>exp</code>, <code>money</code>, <code>action_state</code>,
+    <code>hp</code>, <code>hp_max</code>, <code>level</code>, <code>exp</code>, <code>money</code>, <code>action_state</code> +
+    <code>action_name</code> (key of <a href="#enums"><code>nier.enums.action</code></a>, nil if not named yet),
+    <code>action_substate</code>,
     <code>weapon_set</code>, <code>weapons</code> (<code>weapons[1].light</code> id + <code>light_name</code> "Faith"...),
     <code>pod</code>, <code>pod_programs</code> + <code>pod_program_names</code> ("A170: Scanner"),
     <code>pod_levels</code> (<code>{A = 1..4, B, C}</code>, the smith's Pod upgrades), <code>pod_skin</code> +
@@ -524,7 +527,8 @@ nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <
 <section id="camera">
   <h2>Camera</h2>
   <p class="lead">Applied after the game computes the camera, only in normal gameplay (paused in menus, loading,
-  cutscenes and special camera modes such as side-view sections, i.e. <code>get().mode</code> other than 0).
+  cutscenes and special camera modes such as side-view sections, i.e. <code>get().mode</code> other than
+  <code>nier.enums.camera_mode.NORMAL</code>).
   Cleared on script reload. The mouse / stick keep rotating the camera.
   The game's own rotation is always kept: move the camera with focus + offset (orbit a point), not by placing it
   yourself, because the game drifts its camera toward the rendered one.</p>
@@ -596,9 +600,11 @@ nier.on_frame(<span class="kw">function</span>()
     <div class="what">Character speed (player and enemies), 1.0 = normal, 0.05..4.0. Not the camera / world.</div>
     <div class="uses"><b>Use for:</b> slow-motion, "bullet time" on perfect dodge, speedrun practice.</div></div>
 
-  <div class="fn any"><div class="sig">nier.game.flag(group, bit) &middot; flags(group) &middot; set_flag(group, bit, on)<span class="tag any">ANY</span></div>
+  <div class="fn any"><div class="sig">nier.game.flag(group, bit) &middot; flag(nier.enums.flag.X) &middot; flags(group) &middot; set_flag(group, bit, on) &middot; set_flag(nier.enums.flag.X, on)<span class="tag any">ANY</span></div>
     <div class="what">The game's own flag words (groups "STA", "STP", "GAME", "DISP"). <code>set_flag</code> is GAME only.
-    Known: <code>nier.game.known</code> (STP 176 = loading, GAME 24 = talking).</div>
+    Known flags have names in <a href="#enums"><code>nier.enums.flag</code></a> (LOADING, TALKING); the older
+    <code>nier.game.known</code> table still works.</div>
+<pre><code><span class="kw">if</span> nier.game.flag(nier.enums.flag.TALKING) <span class="kw">then</span> <span class="kw">return</span> <span class="kw">end</span>   <span class="com">-- skip while the player talks to an NPC</span></code></pre>
     <div class="uses"><b>Use for:</b> detecting game situations, quest-like conditions.</div></div>
 </section>
 
@@ -674,6 +680,52 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
     <div class="what">True inside game-thread callbacks.</div></div>
 </section>
 
+<section id="enums">
+  <h2>Enums (named values)</h2>
+  <p class="lead">Names for game numbers, so scripts don't hard-code them: <code>p.action_state == nier.enums.action.LADDER</code>
+  instead of <code>== 59</code>. Only values seen in game are listed; a value without a name just has no entry yet (it is
+  still reported as a number). Native plugins get the same values as <code>NIERFW_ACTION_*</code>,
+  <code>NIERFW_LADDER_*</code> and <code>NIERFW_CAMERA_MODE_*</code> in <code>API.h</code>.</p>
+
+  <div class="fn any"><div class="sig">nier.enums.action<span class="tag any">ANY</span></div>
+    <div class="what">What a playable character is doing (<code>get_player().action_state</code>,
+    <code>entity:get_action()</code>). Playable characters only: enemies use their own numbering.</div>
+    <table>
+      <tr><th>Name</th><th>Value</th><th>When</th></tr>
+      <tr><td><code>IDLE</code></td><td>0</td><td>standing</td></tr>
+      <tr><td><code>MOVE</code></td><td>2</td><td>walking</td></tr>
+      <tr><td><code>RUN</code></td><td>3</td><td>running</td></tr>
+      <tr><td><code>JUMP</code></td><td>5</td><td>jumping</td></tr>
+      <tr><td><code>FALL</code></td><td>11</td><td>falling</td></tr>
+      <tr><td><code>LIGHT_ATTACK</code></td><td>16</td><td>light attack</td></tr>
+      <tr><td><code>EVADE</code></td><td>18</td><td>evading</td></tr>
+      <tr><td><code>HEAVY_ATTACK</code></td><td>20</td><td>heavy attack</td></tr>
+      <tr><td><code>LADDER</code></td><td>59</td><td>on a ladder (substates in <code>nier.enums.ladder</code>)</td></tr>
+      <tr><td><code>FLIGHT_UNIT</code></td><td>132</td><td>riding the Flight Unit</td></tr>
+      <tr><td><code>POD_MOVE</code></td><td>0xC5</td><td>steering the Pod (<code>nier.pod.set_control</code>)</td></tr>
+    </table></div>
+
+  <div class="fn any"><div class="sig">nier.enums.ladder<span class="tag any">ANY</span></div>
+    <div class="what"><code>get_player().action_substate</code> while the action is <code>LADDER</code>:
+    <code>GRAB</code> 0 (grabbing it from below), <code>HANG</code> 3 (holding still), <code>CLIMB</code> 4 (up or down),
+    <code>LAST_STEP_TOP</code> 10 (last step when getting off at the top). Jumping off leaves the ladder action.</div></div>
+
+  <div class="fn any"><div class="sig">nier.enums.camera_mode<span class="tag any">ANY</span></div>
+    <div class="what"><code>nier.camera.get().mode</code>: <code>NORMAL</code> 0 (exploration and combat; the only mode
+    where camera offsets and focus apply), <code>SIDE_VIEW</code> 3 (area cameras such as Pascal's village).</div></div>
+
+  <div class="fn any"><div class="sig">nier.enums.flag<span class="tag any">ANY</span></div>
+    <div class="what">Game flags as <code>{ group, bit }</code>, ready for <code>nier.game.flag</code> /
+    <code>set_flag</code>: <code>LOADING</code> (STP 176, during a fast-travel load), <code>TALKING</code> (GAME 24,
+    talking to an NPC).</div></div>
+
+  <div class="fn any"><div class="sig">nier.enums.name(kind, value) &rarr; name | nil<span class="tag any">ANY</span></div>
+    <div class="what">Reverse lookup for <code>"action"</code>, <code>"ladder"</code> or <code>"camera_mode"</code>.</div>
+<pre><code>nier.log(<span class="str">"doing"</span>, nier.enums.name(<span class="str">"action"</span>, p.action_state) <span class="kw">or</span> p.action_state)</code></pre>
+    <div class="uses"><b>Use for:</b> logs and debug UIs; when you find what an unnamed value means, it can be added to
+    the framework.</div></div>
+</section>
+
 <section id="recipes">
   <h2>Recipes</h2>
 
@@ -724,7 +776,7 @@ nier.on_frame(<span class="kw">function</span>()
 <span class="kw">local</span> ANGLE = <span class="num">-60</span>   <span class="com">-- degrees, negative = from below looking up</span>
 nier.on_frame(<span class="kw">function</span>()
     <span class="kw">local</span> p, me, cam = nier.get_player(), nier.get_player_entity(), nier.camera.get()
-    <span class="kw">if not</span> (p <span class="kw">and</span> me <span class="kw">and</span> cam) <span class="kw">or</span> p.action_state ~= <span class="num">59</span> <span class="kw">then</span>   <span class="com">-- 59 = on a ladder</span>
+    <span class="kw">if not</span> (p <span class="kw">and</span> me <span class="kw">and</span> cam) <span class="kw">or</span> p.action_state ~= nier.enums.action.LADDER <span class="kw">then</span>
         nier.camera.clear_focus(); nier.camera.clear_offset(); <span class="kw">return</span>
     <span class="kw">end</span>
     <span class="kw">local</span> dx, dy, dz = cam.position.x - cam.target.x, cam.position.y - cam.target.y, cam.position.z - cam.target.z
@@ -750,8 +802,8 @@ nier.on_update(<span class="kw">function</span>()
   <h2>Value reference</h2>
   <table>
     <tr><th>Field</th><th>Values</th></tr>
-    <tr><td><code>get_player().action_state</code></td><td>0/1 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack, 59 on a ladder</td></tr>
-    <tr><td><code>get_player().action_substate</code> on a ladder (59)</td><td>0 grab from below, 3 hanging, 4 climbing up or down, 5..8 getting on at the top, 5/6/10 getting off at the top (10 = last step); jumping off goes to 6 / 11</td></tr>
+    <tr><td><code>get_player().action_state</code></td><td>named in <a href="#enums"><code>nier.enums.action</code></a> (0 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack, 59 ladder, 132 Flight Unit, 0xC5 Pod control)</td></tr>
+    <tr><td><code>get_player().action_substate</code> on a ladder</td><td>named in <a href="#enums"><code>nier.enums.ladder</code></a>; also 5..8 getting on at the top and 5/6 the first steps of getting off there (not named: they overlap)</td></tr>
     <tr><td><code>get_player().character</code></td><td>"2B", "9S", "A2", "unknown"</td></tr>
     <tr><td><code>get_player().pod</code></td><td>"A", "B", "C" (active Pod)</td></tr>
     <tr><td>Pod program ids</td><td>0 none, 1..24 (1 = Laser, 13 = Mirage, 24 = Scanner)</td></tr>

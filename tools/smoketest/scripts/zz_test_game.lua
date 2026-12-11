@@ -12,6 +12,11 @@ nier.on_frame(function()
     local ok, err = pcall(nier.game.flag, "NOPE", 1)
     nier.log("SMOKETEST game.flag bad group ok =", ok, "msg =", err and err:match("unknown flag group") ~= nil)
     ok = pcall(nier.game.set_flag, "DISP", 1, true) -- render thread -> must error, not write
+    nier.log("SMOKETEST enums =", nier.enums.action.LADDER, nier.enums.ladder.CLIMB, nier.enums.camera_mode.NORMAL,
+        nier.enums.flag.TALKING.group, nier.enums.flag.TALKING.bit, nier.enums.name("action", 59), nier.enums.name("action", 12345))
+    nier.log("SMOKETEST game.flag enum =", nier.game.flag(nier.enums.flag.LOADING),
+        "bad kind rejected =", not pcall(nier.enums.name, "nope", 1),
+        "set_flag enum off-thread ok =", (pcall(nier.game.set_flag, nier.enums.flag.TALKING, true)))
     nier.log("SMOKETEST game.set_flag off-thread ok =", ok)
     ok = pcall(nier.game.set_speed, 0.5) -- render thread -> must error, not write
     nier.log("SMOKETEST game.get_speed =", nier.game.get_speed(), "set_speed off-thread ok =", ok)

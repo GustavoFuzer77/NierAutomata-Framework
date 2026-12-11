@@ -81,6 +81,8 @@ $required = @(
     "SMOKETEST game.flags count =\s+0",
     "SMOKETEST game.flag bad group ok =\s+false\s+msg =\s+true",
     "SMOKETEST game.set_flag off-thread ok =\s+false",
+    "SMOKETEST enums =\s+59\s+4\s+0\s+GAME\s+24\s+LADDER\s+nil",
+    "SMOKETEST game.flag enum =\s+nil\s+bad kind rejected =\s+true\s+set_flag enum off-thread ok =\s+false",
     "SMOKETEST game.get_speed =\s+nil\s+set_speed off-thread ok =\s+false",
     "SMOKETEST game.character_speed aliases =\s+true\s+true",
     "SMOKETEST player setters off-thread ok =\s+false\s+false",

@@ -1,7 +1,9 @@
 // nierfw-tests: unit tests for game-independent code. Exit code 0 = all passed.
 
 #include <cstdio>
+#include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,8 @@
 #include "core/EventBus.hpp"
 #include "core/Memory.hpp"
 #include "core/ScriptFunctionTable.hpp"
+#include "nierframework/API.h"
+#include "sdk/Enums.hpp"
 #include "sdk/Rtti.hpp"
 #include "sdk/ScriptSignature.hpp"
 #include "sdk/Skeleton.hpp"
@@ -178,6 +182,46 @@ void test_skeleton_lookup() {
     check(same, "bone walk agrees with lookup");
 }
 
+// The C header repeats sdk/Enums.hpp: every named value must exist in both with the same number.
+void test_enums() {
+    namespace en = nierfw::sdk::enums;
+    struct Pair {
+        std::span<const en::Named> table;
+        const char* name;
+        int32_t c_value;
+    };
+    const Pair pairs[] = {
+        {en::action, "IDLE", NIERFW_ACTION_IDLE},
+        {en::action, "MOVE", NIERFW_ACTION_MOVE},
+        {en::action, "RUN", NIERFW_ACTION_RUN},
+        {en::action, "JUMP", NIERFW_ACTION_JUMP},
+        {en::action, "FALL", NIERFW_ACTION_FALL},
+        {en::action, "LIGHT_ATTACK", NIERFW_ACTION_LIGHT_ATTACK},
+        {en::action, "EVADE", NIERFW_ACTION_EVADE},
+        {en::action, "HEAVY_ATTACK", NIERFW_ACTION_HEAVY_ATTACK},
+        {en::action, "LADDER", NIERFW_ACTION_LADDER},
+        {en::action, "FLIGHT_UNIT", NIERFW_ACTION_FLIGHT_UNIT},
+        {en::action, "POD_MOVE", NIERFW_ACTION_POD_MOVE},
+        {en::ladder, "GRAB", NIERFW_LADDER_GRAB},
+        {en::ladder, "HANG", NIERFW_LADDER_HANG},
+        {en::ladder, "CLIMB", NIERFW_LADDER_CLIMB},
+        {en::ladder, "LAST_STEP_TOP", NIERFW_LADDER_LAST_STEP_TOP},
+        {en::camera_mode, "NORMAL", NIERFW_CAMERA_MODE_NORMAL},
+        {en::camera_mode, "SIDE_VIEW", NIERFW_CAMERA_MODE_SIDE_VIEW},
+    };
+    for (const auto& p : pairs) {
+        bool found = false;
+        for (const auto& n : p.table) {
+            found = found || (n.name == p.name && n.value == p.c_value);
+        }
+        check(found, p.name);
+    }
+    const size_t counted = std::size(en::action) + std::size(en::ladder) + std::size(en::camera_mode);
+    check(counted == std::size(pairs), "every sdk/Enums.hpp value has a NIERFW_ define (update API.h and this test)");
+    check(en::name_of(en::action, 59) == std::optional<std::string_view>{"LADDER"}, "enum name lookup");
+    check(!en::name_of(en::action, 12345), "enum name lookup of an unknown value");
+}
+
 int main() {
     spdlog::set_default_logger(std::make_shared<spdlog::logger>("tests", std::make_shared<spdlog::sinks::null_sink_mt>()));
 
@@ -187,6 +231,7 @@ int main() {
     test_event_bus();
     test_script_signature();
     test_skeleton_lookup();
+    test_enums();
 
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;
