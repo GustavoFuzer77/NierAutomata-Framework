@@ -37,11 +37,15 @@ void apply_offsets() {
         sum.distance_scale *= o.distance_scale;
         sum.shoulder += o.shoulder;
         sum.height += o.height;
+        sum.pitch += o.pitch;
+        sum.yaw += o.yaw;
         sum.shift_target = sum.shift_target && o.shift_target;
     }
     sum.distance_scale = std::clamp(sum.distance_scale, 0.05f, 3.0f);
     sum.shoulder = std::clamp(sum.shoulder, -5.0f, 5.0f);
     sum.height = std::clamp(sum.height, -5.0f, 5.0f);
+    sum.pitch = std::clamp(sum.pitch, -170.0f, 170.0f);
+    sum.yaw = std::remainder(sum.yaw, 360.0f);
     core::camera::set_script_offset(sum);
 }
 } // namespace
@@ -84,14 +88,31 @@ void bind_camera(sol::state& lua, sol::table nier) {
     };
 
     // nier.camera.set_offset(distance_scale, shoulder, height[, shift_target = true])
-    // Applied after every camera update while in gameplay; values are clamped to sane ranges. Per script: offsets of
-    // several scripts are combined (see apply_offsets), clear_offset removes only the calling script's.
-    camera["set_offset"] = [](float distance_scale, float shoulder, float height, sol::optional<bool> shift_target) {
+    // nier.camera.set_offset{ distance = 1, shoulder = 0, height = 0, pitch = 0, yaw = 0, shift_target = true } (any key optional)
+    // Applied after every camera update while in gameplay; values are clamped to sane ranges. pitch = degrees added to the
+    // camera's vertical angle around its target (+ = higher, looking down), yaw = degrees the camera orbits around it
+    // horizontally (+ = to the right). Per script: offsets of several scripts are
+    // combined (see apply_offsets), clear_offset removes only the calling script's.
+    camera["set_offset"] = [](sol::object first, sol::optional<float> shoulder, sol::optional<float> height,
+                              sol::optional<bool> shift_target) {
         core::camera::Offset o{};
-        o.distance_scale = clamp_finite(distance_scale, 0.05f, 3.0f, 1.0f);
-        o.shoulder = clamp_finite(shoulder, -5.0f, 5.0f, 0.0f);
-        o.height = clamp_finite(height, -5.0f, 5.0f, 0.0f);
-        o.shift_target = shift_target.value_or(true);
+        if (first.is<sol::table>()) {
+            const sol::table t = first.as<sol::table>();
+            o.distance_scale = clamp_finite(t.get_or("distance", 1.0f), 0.05f, 3.0f, 1.0f);
+            o.shoulder = clamp_finite(t.get_or("shoulder", 0.0f), -5.0f, 5.0f, 0.0f);
+            o.height = clamp_finite(t.get_or("height", 0.0f), -5.0f, 5.0f, 0.0f);
+            o.pitch = clamp_finite(t.get_or("pitch", 0.0f), -170.0f, 170.0f, 0.0f);
+            o.yaw = clamp_finite(t.get_or("yaw", 0.0f), -360.0f, 360.0f, 0.0f);
+            o.shift_target = t.get_or("shift_target", true);
+        } else if (first.is<float>() && shoulder && height) {
+            o.distance_scale = clamp_finite(first.as<float>(), 0.05f, 3.0f, 1.0f);
+            o.shoulder = clamp_finite(*shoulder, -5.0f, 5.0f, 0.0f);
+            o.height = clamp_finite(*height, -5.0f, 5.0f, 0.0f);
+            o.shift_target = shift_target.value_or(true);
+        } else {
+            throw sol::error{"nier.camera.set_offset: expected (distance_scale, shoulder, height[, shift_target]) or a table "
+                             "{ distance, shoulder, height, pitch, yaw, shift_target }"};
+        }
         g_offsets[current_script_name()] = o;
         apply_offsets();
     };

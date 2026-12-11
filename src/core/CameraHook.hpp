@@ -22,6 +22,10 @@ struct Offset {
     float distance_scale{1.0f}; // 1 = game distance, 0.5 = half way to the target
     float shoulder{0.0f};       // meters along the camera's horizontal right vector
     float height{0.0f};         // meters up
+    float pitch{0.0f};          // degrees added to the camera's vertical angle around the target (+ = higher, looking
+                                // down; - = lower, looking up); the result is kept within +-85 degrees
+    float yaw{0.0f};            // degrees the camera orbits around the target horizontally (+ = the camera moves to the
+                                // right around it, validated in game)
     bool shift_target{true};    // apply shoulder/height to the target too (camera stays parallel)
 };
 

@@ -97,6 +97,8 @@ void draw_experiment() {
     changed |= ImGui::SliderFloat("Distance scale", &e.offset.distance_scale, 0.1f, 2.0f, "%.2f");
     changed |= ImGui::SliderFloat("Shoulder (m)", &e.offset.shoulder, -2.0f, 2.0f, "%.2f");
     changed |= ImGui::SliderFloat("Height (m)", &e.offset.height, -1.5f, 1.5f, "%.2f");
+    changed |= ImGui::SliderFloat("Pitch (deg)", &e.offset.pitch, -80.0f, 80.0f, "%.1f");
+    changed |= ImGui::SliderFloat("Yaw (deg)", &e.offset.yaw, -180.0f, 180.0f, "%.1f");
     changed |= ImGui::Checkbox("Shift target too", &e.offset.shift_target);
 
     if (ImGui::Button("Reset")) {

@@ -10,6 +10,9 @@ nier.on_frame(function()
     nier.log("SMOKETEST camera.status =", nier.camera.status())
     nier.camera.set_offset(0.5, 0.1, -0.2)
     nier.camera.set_offset(0 / 0, 1e9, -1e9) -- NaN / huge values must be clamped, not crash
+    nier.camera.set_offset({ distance = 0.6, height = -0.1, pitch = -20, yaw = 45 })
+    nier.camera.set_offset({ pitch = 0 / 0 }) -- NaN pitch must be clamped, not crash
+    nier.log("SMOKETEST camera offset bad args rejected =", not pcall(nier.camera.set_offset, "x"))
     nier.camera.clear_offset()
     nier.camera.set_focus(1, 2, 3)
     nier.camera.clear_focus()

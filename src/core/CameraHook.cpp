@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -103,6 +104,28 @@ void apply_pair(uintptr_t self, Pair& p, const Offset& e, const sdk::Vector3f* f
     if (focus != nullptr) {
         pos = {focus->x + (pos.x - tgt.x), focus->y + (pos.y - tgt.y), focus->z + (pos.z - tgt.z)};
         tgt = *focus;
+    }
+
+    // Pitch: rotate the camera around the target in its vertical plane (same yaw and distance).
+    if (e.pitch != 0.0f) {
+        const float vx = pos.x - tgt.x, vy = pos.y - tgt.y, vz = pos.z - tgt.z;
+        const float h = std::sqrt(vx * vx + vz * vz);
+        if (h > 1e-4f) {
+            constexpr float deg = 3.14159265f / 180.0f;
+            const float r = std::sqrt(h * h + vy * vy);
+            const float angle = std::clamp(std::atan2(vy, h) + e.pitch * deg, -85.0f * deg, 85.0f * deg);
+            const float nh = r * std::cos(angle);
+            pos = {tgt.x + vx / h * nh, tgt.y + r * std::sin(angle), tgt.z + vz / h * nh};
+        }
+    }
+
+    // Yaw: orbit the camera around the target horizontally (same height and distance).
+    if (e.yaw != 0.0f) {
+        const float a = e.yaw * (3.14159265f / 180.0f);
+        const float vx = pos.x - tgt.x, vz = pos.z - tgt.z;
+        const float c = std::cos(a), s = std::sin(a);
+        pos.x = tgt.x + vx * c - vz * s;
+        pos.z = tgt.z + vx * s + vz * c;
     }
 
     // Horizontal right vector of the camera (Y is up). Sign not reversed yet: the shoulder slider

@@ -532,11 +532,16 @@ nier.inventory.add(<span class="num">1003</span>, <span class="num">1</span>)  <
     <div class="what">What the game computed this frame.</div>
     <div class="uses"><b>Use for:</b> camera-relative movement (forward = target &minus; position).</div></div>
 
-  <div class="fn any"><div class="sig">nier.camera.set_offset(distance_scale, shoulder, height[, shift_target]) &middot; clear_offset()<span class="tag any">ANY</span></div>
-    <div class="what">Closer / farther (1 = game distance), sideways (meters), up/down (meters). Each script has its
+  <div class="fn any"><div class="sig">nier.camera.set_offset(distance_scale, shoulder, height[, shift_target]) &middot; set_offset{distance, shoulder, height, pitch, yaw, shift_target} &middot; clear_offset()<span class="tag any">ANY</span></div>
+    <div class="what">Closer / farther (1 = game distance), sideways (meters), up/down (meters). The table form also
+    takes <code>pitch</code>: degrees added to the camera's vertical angle around what it looks at (positive = higher,
+    looking down; negative = lower, looking up; the result stays within &plusmn;85&deg;) and <code>yaw</code>: degrees
+    the camera orbits around it horizontally (positive = the camera moves to the right). Missing keys keep their
+    defaults. Each script has its
     own offset and <code>clear_offset()</code> only removes yours; when several scripts set one, they are combined
-    (distance scales multiply, shoulder and height add up), so two camera mods don't fight every frame.</div>
-<pre><code>nier.camera.set_offset(<span class="num">0.7</span>, <span class="num">0.4</span>, <span class="num">-0.2</span>)   <span class="com">-- closer, over the right shoulder</span></code></pre>
+    (distance scales multiply, shoulder, height, pitch and yaw add up), so two camera mods don't fight every frame.</div>
+<pre><code>nier.camera.set_offset(<span class="num">0.7</span>, <span class="num">0.4</span>, <span class="num">-0.2</span>)   <span class="com">-- closer, over the right shoulder</span>
+nier.camera.set_offset{ distance = <span class="num">0.6</span>, pitch = <span class="num">-25</span>, yaw = <span class="num">30</span> }   <span class="com">-- closer, from below, a bit to the side</span></code></pre>
     <div class="uses"><b>Use for:</b> over-the-shoulder cameras, combat zoom, cinematic presets.</div></div>
 
   <div class="fn any"><div class="sig">nier.camera.set_focus(x, y, z) &middot; clear_focus()<span class="tag any">ANY</span></div>
