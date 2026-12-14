@@ -207,6 +207,7 @@ void test_enums() {
         {en::ladder, "GRAB", NIERFW_LADDER_GRAB},
         {en::ladder, "HANG", NIERFW_LADDER_HANG},
         {en::ladder, "CLIMB", NIERFW_LADDER_CLIMB},
+        {en::action, "HACKING", NIERFW_ACTION_HACKING},
         {en::ladder, "LAST_STEP_TOP", NIERFW_LADDER_LAST_STEP_TOP},
         {en::camera_mode, "NORMAL", NIERFW_CAMERA_MODE_NORMAL},
         {en::camera_mode, "SIDE_VIEW", NIERFW_CAMERA_MODE_SIDE_VIEW},

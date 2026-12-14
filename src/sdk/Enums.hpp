@@ -26,6 +26,7 @@ inline constexpr Named action[] = {
     {"EVADE", 18},        // live
     {"HEAVY_ATTACK", 20}, // live
     {"LADDER", 59},       // live 2026-12-11 (A2): on a ladder, substates in `ladder`
+    {"HACKING", 66},      // live 2026-12-11 (A2 in a story hack): hacking minigame; handler +0x4BBFF0 (same for every model)
     {"FLIGHT_UNIT", 132}, // live 2026-12-04: riding the Flight Unit (substate 3)
     {"POD_MOVE", 0xC5},   // from code: Pl0000.startPodMoveMode (+0x4F9120) sets it (player steering the Pod)
 };

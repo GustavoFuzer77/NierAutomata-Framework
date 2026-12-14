@@ -780,6 +780,7 @@ nier.on_frame(<span class="kw">function</span>()
     <span class="kw">local</span> cam, pod = nier.camera.get(), nier.pod.get()
     <span class="kw">if not</span> cam <span class="kw">or not</span> pod <span class="kw">or</span> cam.distance &lt; <span class="num">0.1</span> <span class="kw">then return end</span>
     nier.camera.set_focus(pod.position.x, pod.position.y, pod.position.z)
+      <tr><td><code>HACKING</code></td><td>66</td><td>inside the hacking minigame (any character: the game runs it for A2 in a story hack)</td></tr>
     nier.camera.set_offset(<span class="num">4.5</span> / cam.distance, <span class="num">0</span>, <span class="num">0.5</span>)   <span class="com">-- 4.5 m away, 0.5 m higher</span>
 <span class="kw">end</span>)</code></pre>
     <div class="uses">Offsets of several scripts are combined (distance scales multiply, the rest adds up); the
@@ -816,7 +817,7 @@ nier.on_update(<span class="kw">function</span>()
   <h2>Value reference</h2>
   <table>
     <tr><th>Field</th><th>Values</th></tr>
-    <tr><td><code>get_player().action_state</code></td><td>named in <a href="#enums"><code>nier.enums.action</code></a> (0 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack, 59 ladder, 132 Flight Unit, 0xC5 Pod control)</td></tr>
+    <tr><td><code>get_player().action_state</code></td><td>named in <a href="#enums"><code>nier.enums.action</code></a> (0 idle, 2 moving, 3 running, 5 jump, 11 fall, 16 light attack, 18 evade, 20 heavy attack, 59 ladder, 66 hacking, 132 Flight Unit, 0xC5 Pod control)</td></tr>
     <tr><td><code>get_player().action_substate</code> on a ladder</td><td>named in <a href="#enums"><code>nier.enums.ladder</code></a>; also 5..8 getting on at the top and 5/6 the first steps of getting off there (not named: they overlap)</td></tr>
     <tr><td><code>get_player().character</code></td><td>"2B", "9S", "A2", "unknown"</td></tr>
     <tr><td><code>get_player().pod</code></td><td>"A", "B", "C" (active Pod)</td></tr>

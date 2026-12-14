@@ -120,6 +120,7 @@ typedef void (*NierFWDamageCallback)(const NierFWDamageEvent* e, void* user);
 #define NIERFW_ACTION_EVADE 18
 #define NIERFW_ACTION_HEAVY_ATTACK 20
 #define NIERFW_ACTION_LADDER 59
+#define NIERFW_ACTION_HACKING 66
 #define NIERFW_ACTION_FLIGHT_UNIT 132
 #define NIERFW_ACTION_POD_MOVE 0xC5
 /* substates of NIERFW_ACTION_LADDER */
