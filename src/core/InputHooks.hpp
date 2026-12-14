@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Gamepad.hpp"
+
 namespace nierfw::core::input {
 // While blocked, input reads see "nothing pressed": DirectInput GetDeviceState/GetDeviceData, XInputGetState,
 // GetAsyncKeyState, GetKeyState. Every caller is blocked except this module and code inside an AllowOwnReads scope
@@ -26,4 +28,10 @@ public:
 
 // Unblocked key state (bypasses our GetAsyncKeyState hook), for the menu hotkey.
 bool raw_key_down(int vk);
+
+// Unblocked XInput state of controller `index` (0..3), any thread; false if not connected. Fills
+// gamepad::Raw (core/Gamepad.hpp). A slot that was empty is probed again at most once a second (XInputGetState on an
+// empty slot is slow). first_connected_gamepad: lowest connected index, or -1.
+bool read_gamepad(int index, gamepad::Raw& out);
+int first_connected_gamepad();
 } // namespace nierfw::core::input

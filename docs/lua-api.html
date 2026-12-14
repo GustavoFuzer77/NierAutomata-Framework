@@ -143,11 +143,13 @@ nier.on_update(<span class="kw">function</span>()
     <div class="uses"><b>Use for:</b> settings, buttons, debug readouts.</div></div>
 
   <div class="fn any"><div class="sig">nier.on_input(fn(msg, wparam, lparam))<span class="tag any">RENDER</span></div>
-    <div class="what">Every keyboard/mouse window message (<code>WM_KEYDOWN</code> = 0x100, <code>WM_KEYUP</code> = 0x101;
-    <code>wparam</code> = virtual-key code). Only while the framework menu is closed. Mouse clicks may not arrive
-    (the game reads the mouse with raw input): for game actions use <code>nier.player.buttons()</code>.</div>
+    <div class="what">Every keyboard/mouse window message, also while the framework menu is open (check
+    <code>nier.is_menu_open()</code>). Compare <code>msg</code> with <a href="#input"><code>nier.input.msg</code></a>
+    (<code>KEY_DOWN</code>, <code>KEY_UP</code>, ...) and the key with <a href="#input"><code>nier.keys</code></a>; never
+    write the numbers. Mouse clicks may not arrive (the game reads the mouse with raw input): for game actions use
+    <code>nier.player.buttons()</code>. To know whether a key is held right now use <code>nier.input.key_down</code>.</div>
 <pre><code>nier.on_input(<span class="kw">function</span>(msg, key)
-    <span class="kw">if</span> msg == <span class="num">0x100</span> <span class="kw">and</span> key == <span class="num">0x47</span> <span class="kw">then</span> toggle = <span class="kw">true</span> <span class="kw">end</span>   <span class="com">-- G pressed</span>
+    <span class="kw">if</span> msg == nier.input.msg.KEY_DOWN <span class="kw">and</span> key == nier.keys.G <span class="kw">then</span> toggle = <span class="kw">true</span> <span class="kw">end</span>   <span class="com">-- G pressed</span>
 <span class="kw">end</span>)</code></pre>
     <div class="uses"><b>Use for:</b> hotkeys, toggles, custom controls.</div></div>
 
@@ -265,7 +267,70 @@ nier.player.hold(<span class="str">"light"</span>, <span class="kw">false</span>
 <span class="kw">for</span> _, b <span class="kw">in</span> ipairs(nier.player.buttons()) <span class="kw">do</span> attack = attack <span class="kw">or</span> b == <span class="str">"light"</span> <span class="kw">end</span>
 nier.player.hold(<span class="str">"pod_fire"</span>, attack)</code></pre>
     <div class="uses"><b>Use for:</b> remapping that follows the user's bindings, gamepad-friendly mods.</div></div>
-</section>
+
+  <div class="fn any"><div class="sig">nier.keys.F9 &middot; nier.keys.SPACE &middot; nier.keys.CTRL &middot; nier.keys.W ... &middot; nier.keys.name(key)<span class="tag any">ANY</span></div>
+    <div class="what">Names for every keyboard / mouse key, so you never write key codes. Letters <code>A</code>..<code>Z</code>,
+    digits <code>nier.keys["1"]</code> (or <code>D1</code>), <code>F1</code>..<code>F24</code>, <code>SPACE</code>,
+    <code>ENTER</code>, <code>ESC</code>, <code>TAB</code>, <code>BACKSPACE</code>, <code>SHIFT</code>, <code>CTRL</code>,
+    <code>ALT</code> (and <code>LSHIFT</code>/<code>RSHIFT</code>/<code>LCTRL</code>/<code>RCTRL</code>/<code>LALT</code>/<code>RALT</code>
+    for <code>key_down</code>), <code>UP</code>/<code>DOWN</code>/<code>LEFT</code>/<code>RIGHT</code>, <code>INSERT</code>,
+    <code>DELETE</code>, <code>HOME</code>, <code>END</code>, <code>PAGE_UP</code>, <code>PAGE_DOWN</code>,
+    <code>NUM_0</code>..<code>NUM_9</code>, <code>NUM_PLUS</code>, <code>NUM_MINUS</code>, <code>CAPS_LOCK</code>,
+    <code>MOUSE_LEFT</code>/<code>MOUSE_RIGHT</code>/<code>MOUSE_MIDDLE</code>/<code>MOUSE_X1</code>/<code>MOUSE_X2</code>,
+    punctuation <code>COMMA</code>, <code>PERIOD</code>, <code>MINUS</code>, <code>EQUALS</code>, <code>SEMICOLON</code>,
+    <code>SLASH</code>, <code>BACKSLASH</code>, <code>APOSTROPHE</code>, <code>GRAVE</code>, <code>LBRACKET</code>,
+    <code>RBRACKET</code>. <code>nier.keys.name(key)</code> gives the name back (<code>"F9"</code>) for menus and config
+    files: <code>nier.keys[name]</code> turns it into the key again.</div></div>
+
+  <div class="fn any"><div class="sig">nier.input.key_down(key) &rarr; bool &middot; nier.input.msg.KEY_DOWN ...<span class="tag any">ANY</span></div>
+    <div class="what">Whether a key is held right now (<code>nier.keys.W</code> or <code>"W"</code>), only while the game
+    window is in front. Poll it every tick for movement keys instead of tracking <code>on_input</code> messages.
+    <code>nier.input.msg</code> names the messages <code>on_input</code> gets: <code>KEY_DOWN</code>, <code>KEY_UP</code>,
+    <code>SYS_KEY_DOWN</code>/<code>SYS_KEY_UP</code> (keys with Alt held), <code>CHAR</code>, <code>MOUSE_MOVE</code>,
+    <code>LBUTTON_DOWN</code>/<code>UP</code>, <code>RBUTTON_DOWN</code>/<code>UP</code>, <code>MBUTTON_DOWN</code>/<code>UP</code>,
+    <code>MOUSE_WHEEL</code>, <code>XBUTTON_DOWN</code>/<code>UP</code>.</div>
+<pre><code>nier.on_update(<span class="kw">function</span>()
+    <span class="kw">if</span> nier.input.key_down(nier.keys.W) <span class="kw">and</span> nier.input.key_down(nier.keys.SHIFT) <span class="kw">then</span> sprint() <span class="kw">end</span>
+<span class="kw">end</span>)</code></pre></div>
+
+  <div class="fn any"><div class="sig">nier.gamepad.A &middot; B &middot; X &middot; Y &middot; LB &middot; RB &middot; LT &middot; RT &middot; L3 &middot; R3 &middot; BACK &middot; START &middot; DPAD_UP ...<span class="tag any">ANY</span></div>
+    <div class="what">Controller button names (XInput: Xbox pads; PlayStation and other pads through Steam Input).
+    PlayStation names work too: <code>CROSS</code>=A, <code>CIRCLE</code>=B, <code>SQUARE</code>=X,
+    <code>TRIANGLE</code>=Y, <code>L1</code>/<code>R1</code>=LB/RB, <code>L2</code>/<code>R2</code>=LT/RT,
+    <code>L3</code>/<code>R3</code> (= <code>LS</code>/<code>RS</code>, stick clicks), <code>SELECT</code>/<code>SHARE</code>/<code>VIEW</code>=BACK,
+    <code>OPTIONS</code>/<code>MENU</code>=START, <code>DPAD_UP</code>/<code>DOWN</code>/<code>LEFT</code>/<code>RIGHT</code>.
+    LT/RT count as pressed past half way.</div></div>
+
+  <div class="fn any"><div class="sig">nier.gamepad.down(button | {buttons}[, index]) &rarr; bool<span class="tag any">ANY</span></div>
+    <div class="what">Whether a button is held; with a table, whether all of them are (a combo). False without a
+    controller. Unknown names raise an error (typos don't fail silently).</div>
+<pre><code><span class="kw">local</span> G = nier.gamepad
+<span class="kw">if</span> G.down({ G.L3, G.R3 }) <span class="kw">then</span> toggle_my_mod() <span class="kw">end</span>   <span class="com">-- both sticks clicked</span>
+<span class="kw">if</span> G.down(G.RT) <span class="kw">then</span> go_up() <span class="kw">end</span></code></pre></div>
+
+  <div class="fn any"><div class="sig">nier.gamepad.get([index]) &rarr; pad | nil<span class="tag any">ANY</span></div>
+    <div class="what">The whole controller state, read directly: also while <code>block_movement</code> /
+    <code>block_buttons</code> are on and while the framework menu is open (skip your controls when
+    <code>nier.is_menu_open()</code>). <code>index</code> 0..3, nil = the first connected one; nil when there is no
+    controller. <code>nier.on_input</code> only sees keyboard and mouse: read this every tick for gamepad support.<br>
+    Fields: <code>index</code>, <code>left</code> / <code>right</code> = <code>{x, y}</code> (-1..1, y up, deadzone
+    applied), <code>lt</code> / <code>rt</code> (0..1), <code>buttons[nier.gamepad.A]</code> ... (booleans),
+    <code>raw</code>.</div>
+<pre><code>nier.on_update(<span class="kw">function</span>()
+    <span class="kw">local</span> pad = <span class="kw">not</span> nier.is_menu_open() <span class="kw">and</span> nier.gamepad.get()
+    <span class="kw">if not</span> pad <span class="kw">then return end</span>
+    <span class="kw">local</span> forward, right = pad.left.y, pad.left.x   <span class="com">-- analog, 0 inside the deadzone</span>
+    <span class="kw">local</span> up = pad.rt - pad.lt                        <span class="com">-- triggers as an axis</span>
+<span class="kw">end</span>)</code></pre>
+    <div class="uses"><b>Use for:</b> controller support in mods driven by keys (fly, drive a Pod / drone), extra
+    hotkeys on button combos, analog control of anything.</div></div>
+
+  <div class="fn any"><div class="sig">nier.gamepad.buttons() &rarr; { names } &middot; nier.gamepad.name(button) &rarr; label<span class="tag any">ANY</span></div>
+    <div class="what">Every button in a fixed order, for "press a button" binding UIs, and a label to show
+    (<code>nier.gamepad.name(nier.gamepad.L3)</code> &rarr; <code>"L3"</code>). Save the button itself in config files.</div></div>
+
+  <div class="fn any"><div class="sig">nier.is_menu_open() &rarr; bool<span class="tag any">ANY</span></div>
+    <div class="what">Whether the NierFramework menu (Insert) is open; the game sees no input meanwhile.</div></div></section>
 
 <section id="combat">
   <h2>Combat</h2>
@@ -558,6 +623,20 @@ nier.camera.set_offset{ distance = <span class="num">0.6</span>, pitch = <span c
     <div class="uses"><b>Use for:</b> drone / spectator cameras, kill cam, boss intros, following an NPC.
     For a fixed distance see the recipe <a href="#recipes">Camera orbiting a point at a fixed distance</a>.</div></div>
 
+  <div class="fn any"><div class="sig">nier.camera.set_subject(entity) &middot; clear_subject() &middot; get_subject()<span class="tag any">ANY</span></div>
+    <div class="what">The game's camera follows this entity instead of your character: an enemy, an NPC, a Pod, another
+    android. It is the same switch the game flips when Pascal becomes playable, so the game's rotation, distance and
+    collision keep working, and <code>set_offset</code> applies on top. Only the view changes: you still control your
+    character. Takes an Entity or a handle; <code>set_subject(nil)</code> = <code>clear_subject()</code>. While loading the
+    camera follows the game's choice and goes back to yours afterwards; when the entity is destroyed the request is
+    dropped. One subject at a time, owned by the last script that set it. <code>get_subject()</code> returns the entity
+    set by a script, or nil.</div>
+<pre><code><span class="kw">local</span> t = nier.player.get_target()
+<span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_subject(t) <span class="kw">end</span>   <span class="com">-- watch the locked enemy</span>
+nier.camera.clear_subject()                       <span class="com">-- back to the player</span></code></pre>
+    <div class="uses"><b>Use for:</b> spectator / kill cams, watching a companion, "play as" mods together with
+    <code>nier.player.hold</code> or the Pod controls. <code>set_focus</code> instead looks at a fixed point.</div></div>
+
   <div class="fn any"><div class="sig">nier.camera.status()<span class="tag any">ANY</span></div>
     <div class="what">"active", "paused: &lt;reason&gt;", "idle", "overridden by the Camera tab" or "unavailable".</div></div>
 </section>
@@ -623,20 +702,6 @@ nier.on_frame(<span class="kw">function</span>()
 <pre><code><span class="kw">local</span> me = nier.get_player_entity()
 me:call(<span class="str">"Pl0000.setRunTarget"</span>, { x, y, z })       <span class="com">-- run to a point (AI movement)</span>
 me:call(<span class="str">"Pl0000.clearRunTarget"</span>)
-  <div class="fn any"><div class="sig">nier.camera.set_subject(entity) &middot; clear_subject() &middot; get_subject()<span class="tag any">ANY</span></div>
-    <div class="what">The game's camera follows this entity instead of your character: an enemy, an NPC, a Pod, another
-    android. It is the same switch the game flips when Pascal becomes playable, so the game's rotation, distance and
-    collision keep working, and <code>set_offset</code> applies on top. Only the view changes: you still control your
-    character. Takes an Entity or a handle; <code>set_subject(nil)</code> = <code>clear_subject()</code>. While loading the
-    camera follows the game's choice and goes back to yours afterwards; when the entity is destroyed the request is
-    dropped. One subject at a time, owned by the last script that set it. <code>get_subject()</code> returns the entity
-    set by a script, or nil.</div>
-<pre><code><span class="kw">local</span> t = nier.player.get_target()
-<span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_subject(t) <span class="kw">end</span>   <span class="com">-- watch the locked enemy</span>
-nier.camera.clear_subject()                       <span class="com">-- back to the player</span></code></pre>
-    <div class="uses"><b>Use for:</b> spectator / kill cams, watching a companion, "play as" mods together with
-    <code>nier.player.hold</code> or the Pod controls. <code>set_focus</code> instead looks at a fixed point.</div></div>
-
 me:call(<span class="str">"Behavior.onTrans"</span>)                     <span class="com">-- show the character</span></code></pre>
     <div class="uses"><b>Use for:</b> AI movement (walk / run / turn to a point), animations, talking, hiding /
     showing characters, everything the game's own scripts do.</div></div>
@@ -715,6 +780,7 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
       <tr><td><code>EVADE</code></td><td>18</td><td>evading</td></tr>
       <tr><td><code>HEAVY_ATTACK</code></td><td>20</td><td>heavy attack</td></tr>
       <tr><td><code>LADDER</code></td><td>59</td><td>on a ladder (substates in <code>nier.enums.ladder</code>)</td></tr>
+      <tr><td><code>HACKING</code></td><td>66</td><td>inside the hacking minigame (any character: the game runs it for A2 in a story hack)</td></tr>
       <tr><td><code>FLIGHT_UNIT</code></td><td>132</td><td>riding the Flight Unit</td></tr>
       <tr><td><code>POD_MOVE</code></td><td>0xC5</td><td>steering the Pod (<code>nier.pod.set_control</code>)</td></tr>
     </table></div>
@@ -754,7 +820,7 @@ nier.config.load(<span class="str">"my_mod"</span>, settings)            <span c
   <div class="fn"><div class="sig">Combo macro on one key (H = light, light, heavy)</div>
 <pre><code><span class="kw">local</span> steps, t = {}, <span class="num">0</span>
 nier.on_input(<span class="kw">function</span>(msg, key)
-    <span class="kw">if</span> msg == <span class="num">0x100</span> <span class="kw">and</span> key == <span class="num">0x48</span> <span class="kw">then</span> steps = { <span class="str">"light"</span>, <span class="str">"light"</span>, <span class="str">"heavy"</span> } <span class="kw">end</span>
+    <span class="kw">if</span> msg == nier.input.msg.KEY_DOWN <span class="kw">and</span> key == nier.keys.H <span class="kw">then</span> steps = { <span class="str">"light"</span>, <span class="str">"light"</span>, <span class="str">"heavy"</span> } <span class="kw">end</span>
 <span class="kw">end</span>)
 nier.on_update(<span class="kw">function</span>()
     <span class="kw">if</span> #steps == <span class="num">0</span> <span class="kw">or</span> nier.time() &lt; t <span class="kw">then return end</span>
@@ -780,7 +846,6 @@ nier.on_frame(<span class="kw">function</span>()
     <span class="kw">local</span> cam, pod = nier.camera.get(), nier.pod.get()
     <span class="kw">if not</span> cam <span class="kw">or not</span> pod <span class="kw">or</span> cam.distance &lt; <span class="num">0.1</span> <span class="kw">then return end</span>
     nier.camera.set_focus(pod.position.x, pod.position.y, pod.position.z)
-      <tr><td><code>HACKING</code></td><td>66</td><td>inside the hacking minigame (any character: the game runs it for A2 in a story hack)</td></tr>
     nier.camera.set_offset(<span class="num">4.5</span> / cam.distance, <span class="num">0</span>, <span class="num">0.5</span>)   <span class="com">-- 4.5 m away, 0.5 m higher</span>
 <span class="kw">end</span>)</code></pre>
     <div class="uses">Offsets of several scripts are combined (distance scales multiply, the rest adds up); the

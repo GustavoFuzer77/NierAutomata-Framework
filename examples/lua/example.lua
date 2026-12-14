@@ -70,6 +70,17 @@
 --   nier.player.block_movement(on) the game ignores the player's movement (stick / WASD) while on
 --   nier.player.buttons()          names of the buttons the player really holds (also while blocked)
 --
+-- Keys & controller (any thread; never write key codes / message numbers, use the names):
+--   nier.keys.F9 / SPACE / CTRL / W / ["1"] / NUM_0 / MOUSE_LEFT ...   key names; nier.keys.name(key) -> "F9"
+--   nier.input.key_down(nier.keys.W)  held right now (game window in front)
+--   nier.input.msg.KEY_DOWN / KEY_UP / ...   messages nier.on_input receives
+--   nier.gamepad.A / B / X / Y / LB / RB / LT / RT / L3 / R3 / BACK / START / DPAD_UP ...  (also CROSS, L1, R2 ...)
+--   nier.gamepad.down(nier.gamepad.RT) / down({nier.gamepad.L3, nier.gamepad.R3})  held / combo held
+--   nier.gamepad.get([index])      controller or nil: { index, left/right = {x, y} (-1..1, deadzone applied),
+--                                  lt, rt (0..1), buttons[nier.gamepad.A] = bool, raw }; also while blocked
+--   nier.gamepad.buttons() / name(button)   every button (binding UIs) / label ("L3")
+--   nier.is_menu_open()            NierFramework menu open (the game sees no input then)
+--
 -- Camera (any thread; see the Camera Tweaks mod):
 --   nier.camera.get()              snapshot { position, target, distance, desired_distance, pitch, yaw, mode } or nil
 --   nier.camera.set_offset(distance_scale, shoulder, height[, shift_target])
@@ -78,6 +89,8 @@
 --   nier.camera.clear_offset()      offsets are per script (several scripts: combined); clears only yours
 --   nier.camera.set_focus(x, y, z) orbit this world point instead of the character (game rotation and distance
 --                                  kept, offset applies on top); nier.camera.clear_focus()
+--   nier.camera.set_subject(entity) the camera follows this entity (Entity or handle) instead of the player;
+--                                  clear_subject() / set_subject(nil); get_subject() -> Entity or nil
 --   nier.camera.status()           "active", "paused: <reason>", "idle", "overridden by the Camera tab", "unavailable"
 --
 -- Game state (any thread):
@@ -89,8 +102,6 @@
 --   nier.game.flag(group, bit)     the game's own flag words, group = "STA" | "STP" | "GAME" | "DISP"
 --   nier.game.flags(group)         array of set bits (watch them live in the Game tab)
 --   nier.game.set_flag(group, bit, on)   game thread only; same as the game's MiscState.<GROUP>_ON/_OFF
---   nier.camera.set_subject(entity) the camera follows this entity (Entity or handle) instead of the player;
---                                  clear_subject() / set_subject(nil); get_subject() -> Entity or nil
 --   nier.game.known                observed bits: STP_LOADING (176), GAME_TALKING (24)
 --
 -- Game script functions (the game's own "Class.function" registry, 869 on this build):

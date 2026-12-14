@@ -8,10 +8,15 @@
 #include <string>
 #include <vector>
 
+#include <Windows.h>
+#include <Xinput.h>
+
 #include <spdlog/sinks/null_sink.h>
 #include <spdlog/spdlog.h>
 
 #include "core/EventBus.hpp"
+#include "core/Gamepad.hpp"
+#include "core/Keys.hpp"
 #include "core/Memory.hpp"
 #include "core/ScriptFunctionTable.hpp"
 #include "nierframework/API.h"
@@ -202,12 +207,12 @@ void test_enums() {
         {en::action, "EVADE", NIERFW_ACTION_EVADE},
         {en::action, "HEAVY_ATTACK", NIERFW_ACTION_HEAVY_ATTACK},
         {en::action, "LADDER", NIERFW_ACTION_LADDER},
+        {en::action, "HACKING", NIERFW_ACTION_HACKING},
         {en::action, "FLIGHT_UNIT", NIERFW_ACTION_FLIGHT_UNIT},
         {en::action, "POD_MOVE", NIERFW_ACTION_POD_MOVE},
         {en::ladder, "GRAB", NIERFW_LADDER_GRAB},
         {en::ladder, "HANG", NIERFW_LADDER_HANG},
         {en::ladder, "CLIMB", NIERFW_LADDER_CLIMB},
-        {en::action, "HACKING", NIERFW_ACTION_HACKING},
         {en::ladder, "LAST_STEP_TOP", NIERFW_LADDER_LAST_STEP_TOP},
         {en::camera_mode, "NORMAL", NIERFW_CAMERA_MODE_NORMAL},
         {en::camera_mode, "SIDE_VIEW", NIERFW_CAMERA_MODE_SIDE_VIEW},
@@ -320,6 +325,64 @@ void test_memory_pools() {
     check(mp::parse(base, base + 0x200, &error).empty() && !error.empty(), "memory pools: pool of an unknown root -> empty");
 }
 
+void test_gamepad() {
+    namespace gp = nierfw::core::gamepad;
+    auto s = gp::stick(0, 0, gp::left_deadzone);
+    check(s.x == 0.0f && s.y == 0.0f, "gamepad: centered stick = 0");
+    s = gp::stick(7000, 0, gp::left_deadzone);
+    check(s.x == 0.0f && s.y == 0.0f, "gamepad: inside the deadzone = 0");
+    s = gp::stick(32767, 0, gp::left_deadzone);
+    check(s.x > 0.999f && s.y == 0.0f, "gamepad: full right = 1");
+    s = gp::stick(0, -32768, gp::left_deadzone);
+    check(s.y < -0.999f && s.y >= -1.0f, "gamepad: full down = -1, clamped");
+    s = gp::stick(20000, 20000, gp::left_deadzone);
+    check(s.x > 0.0f && std::abs(s.x - s.y) < 1e-6f && s.x * s.x + s.y * s.y <= 1.0001f, "gamepad: diagonal keeps direction, length <= 1");
+    check(gp::trigger(0) == 0.0f && gp::trigger(30) == 0.0f && gp::trigger(255) == 1.0f, "gamepad: trigger threshold / full");
+    gp::Raw raw{};
+    raw.buttons = 0x1000 | 0x0040; // A + left stick click
+    raw.rt = 200;
+    raw.lt = 100;
+    check(gp::held(raw, "a") && gp::held(raw, "ls") && !gp::held(raw, "b"), "gamepad: button bits by name");
+    check(gp::held(raw, "rt") && !gp::held(raw, "lt"), "gamepad: triggers count as held past half");
+    check(!gp::held(raw, "nope"), "gamepad: unknown name never held");
+}
+
+void test_keys() {
+    namespace kb = nierfw::core::keys;
+    struct Expect {
+        const char* name;
+        int vk;
+    };
+    const Expect expected[] = {{"F9", VK_F9}, {"SPACE", VK_SPACE}, {"CTRL", VK_CONTROL}, {"ALT", VK_MENU}, {"ESC", VK_ESCAPE},
+        {"INSERT", VK_INSERT}, {"PAGE_UP", VK_PRIOR}, {"LEFT", VK_LEFT}, {"NUM_0", VK_NUMPAD0}, {"F24", VK_F24},
+        {"LSHIFT", VK_LSHIFT}, {"MOUSE_X2", VK_XBUTTON2}, {"SEMICOLON", VK_OEM_1}, {"APOSTROPHE", VK_OEM_7},
+        {"NUM_DIVIDE", VK_DIVIDE}, {"W", 'W'}, {"7", '7'}, {"D7", '7'}};
+    for (const auto& e : expected) {
+        const auto v = kb::value_of(e.name);
+        check(v && *v == e.vk, e.name);
+    }
+    check(kb::name_of(VK_ESCAPE) == "ESC", "keys: name_of gives the main name, not an alias");
+    check(!kb::name_of(0xFF).has_value(), "keys: unnamed value -> nullopt");
+    for (size_t i = 0; i < std::size(kb::keys); ++i) {
+        for (size_t j = i + 1; j < std::size(kb::keys); ++j) {
+            if (kb::keys[i].name == kb::keys[j].name) {
+                check(false, "keys: duplicate name");
+            }
+        }
+    }
+    check(kb::messages[0].value == WM_KEYDOWN && kb::messages[1].value == WM_KEYUP && kb::messages[3].value == WM_SYSKEYDOWN,
+        "keys: message values");
+    namespace gp = nierfw::core::gamepad;
+    bool aliases_ok = true;
+    for (const auto& a : gp::aliases) {
+        gp::Raw all{0xFFFF, 255, 255};
+        aliases_ok = aliases_ok && gp::held(all, a.button);
+    }
+    check(aliases_ok, "gamepad: every alias names a real button");
+    check(gp::label("ls") == "L3" && gp::label("lt") == "LT", "gamepad: labels");
+    check(XINPUT_GAMEPAD_LEFT_THUMB == 0x0040 && XINPUT_GAMEPAD_A == 0x1000, "gamepad: XInput bit values");
+}
+
 int main() {
     spdlog::set_default_logger(std::make_shared<spdlog::logger>("tests", std::make_shared<spdlog::sinks::null_sink_mt>()));
 
@@ -331,6 +394,8 @@ int main() {
     test_skeleton_lookup();
     test_enums();
     test_memory_pools();
+    test_gamepad();
+    test_keys();
 
     std::printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed == 0 ? 0 : 1;

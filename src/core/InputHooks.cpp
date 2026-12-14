@@ -185,6 +185,55 @@ bool raw_key_down(int vk) {
     return (fn(vk) & 0x8000) != 0;
 }
 
+namespace {
+using XInputGetStateFn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+std::atomic<uint64_t> g_next_probe[XUSER_MAX_COUNT]{}; // GetTickCount64 before which an empty slot isn't probed again
+
+XInputGetStateFn xinput_get_state() {
+    if (g_xinput_get_state != nullptr) {
+        return g_xinput_get_state->original<XInputGetStateFn>();
+    }
+    static const auto fn = [] {
+        const auto xinput = LoadLibraryW(L"xinput1_4.dll");
+        return xinput != nullptr ? reinterpret_cast<XInputGetStateFn>(GetProcAddress(xinput, "XInputGetState")) : nullptr;
+    }();
+    return fn;
+}
+} // namespace
+
+bool read_gamepad(int index, gamepad::Raw& out) {
+    out = {};
+    if (index < 0 || index >= static_cast<int>(XUSER_MAX_COUNT)) {
+        return false;
+    }
+    const auto now = GetTickCount64();
+    if (now < g_next_probe[index].load(std::memory_order_relaxed)) {
+        return false;
+    }
+    const auto fn = xinput_get_state();
+    if (fn == nullptr) {
+        return false;
+    }
+    XINPUT_STATE state{};
+    if (fn(static_cast<DWORD>(index), &state) != ERROR_SUCCESS) {
+        g_next_probe[index].store(now + 1000, std::memory_order_relaxed);
+        return false;
+    }
+    const auto& g = state.Gamepad;
+    out = gamepad::Raw{g.wButtons, g.bLeftTrigger, g.bRightTrigger, g.sThumbLX, g.sThumbLY, g.sThumbRX, g.sThumbRY};
+    return true;
+}
+
+int first_connected_gamepad() {
+    gamepad::Raw raw{};
+    for (int i = 0; i < static_cast<int>(XUSER_MAX_COUNT); ++i) {
+        if (read_gamepad(i, raw)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 void install_hooks() {
     const auto exe = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(exe + reinterpret_cast<const IMAGE_DOS_HEADER*>(exe)->e_lfanew);
