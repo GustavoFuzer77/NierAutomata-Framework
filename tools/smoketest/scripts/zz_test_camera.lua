@@ -17,6 +17,10 @@ nier.on_frame(function()
     nier.camera.set_focus(1, 2, 3)
     nier.camera.clear_focus()
     nier.log("SMOKETEST camera focus bad args rejected =", not pcall(nier.camera.set_focus, 0 / 0, 0, 0))
+    nier.camera.clear_subject()
+    nier.camera.set_subject(nil)
+    nier.log("SMOKETEST camera subject unknown handle rejected =", not pcall(nier.camera.set_subject, 0x12345600),
+        "bad type rejected =", not pcall(nier.camera.set_subject, "x"), "none =", nier.camera.get_subject() == nil)
     local t = nier.time()
     nier.log("SMOKETEST time type =", type(t), "nonneg =", t >= 0)
     -- data_dir must be absolute and writable (scripts can't rely on the working directory).

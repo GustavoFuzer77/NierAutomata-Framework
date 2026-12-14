@@ -137,7 +137,7 @@ The framework log lands in `build/<Config>/nierframework/log.txt`. Run it after 
   `block_movement(on)` / `movement_blocked()` (erase the movement input, controller+0x794; AI setRunTarget still works).
   Do NOT use Pl0000.setInputIgnore with virtual buttons: the game erases held bits after our hook while it is active.
   Cleared on script reload.
-- `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/status` (any thread; focus = world point the camera orbits instead of the character, game rotation/distance kept;
+- `nier.camera.get/set_offset/clear_offset/set_focus/clear_focus/set_subject/clear_subject/get_subject/status` (any thread; subject = entity the game camera follows instead of the player: cCameraGame+0xD0 {handle, Entity+0x48, Entity+0x60}, the field the game switches for playable Pascal, written before each update by CameraHook and the game's own subject given back on clear / destroy / loading; focus = world point the camera orbits instead of the character, game rotation/distance kept;
   offsets are per script and combined in CameraBindings (scales multiply, shoulder/height/pitch/yaw add; table form set_offset{distance, shoulder, height, pitch, yaw, shift_target}, pitch = vertical degrees around the target, result kept within +-85; yaw = horizontal orbit degrees, + = camera moves right, validated live), focus belongs to the last script that set it): offset applied by the CameraUpdate hook
   (src/core/CameraHook) to the renderer pair +140/+150 after the game's update; the game's values are
   restored before the next update (it feeds +F0 back). Paused outside mode 0 / while loading / without player. The Camera

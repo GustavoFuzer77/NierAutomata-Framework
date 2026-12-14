@@ -120,6 +120,7 @@ void ScriptRunner::subscribe_events() {
 void ScriptRunner::unload_all() {
     core::camera::clear_script_offset(); // a reloaded script must set it again
     core::camera::clear_script_focus();
+    core::camera::clear_script_subject();
     core::pod::release_all();
     core::pod::set_block_buttons(false);
     core::pod::set_block_movement(false);

@@ -623,6 +623,20 @@ nier.on_frame(<span class="kw">function</span>()
 <pre><code><span class="kw">local</span> me = nier.get_player_entity()
 me:call(<span class="str">"Pl0000.setRunTarget"</span>, { x, y, z })       <span class="com">-- run to a point (AI movement)</span>
 me:call(<span class="str">"Pl0000.clearRunTarget"</span>)
+  <div class="fn any"><div class="sig">nier.camera.set_subject(entity) &middot; clear_subject() &middot; get_subject()<span class="tag any">ANY</span></div>
+    <div class="what">The game's camera follows this entity instead of your character: an enemy, an NPC, a Pod, another
+    android. It is the same switch the game flips when Pascal becomes playable, so the game's rotation, distance and
+    collision keep working, and <code>set_offset</code> applies on top. Only the view changes: you still control your
+    character. Takes an Entity or a handle; <code>set_subject(nil)</code> = <code>clear_subject()</code>. While loading the
+    camera follows the game's choice and goes back to yours afterwards; when the entity is destroyed the request is
+    dropped. One subject at a time, owned by the last script that set it. <code>get_subject()</code> returns the entity
+    set by a script, or nil.</div>
+<pre><code><span class="kw">local</span> t = nier.player.get_target()
+<span class="kw">if</span> t <span class="kw">then</span> nier.camera.set_subject(t) <span class="kw">end</span>   <span class="com">-- watch the locked enemy</span>
+nier.camera.clear_subject()                       <span class="com">-- back to the player</span></code></pre>
+    <div class="uses"><b>Use for:</b> spectator / kill cams, watching a companion, "play as" mods together with
+    <code>nier.player.hold</code> or the Pod controls. <code>set_focus</code> instead looks at a fixed point.</div></div>
+
 me:call(<span class="str">"Behavior.onTrans"</span>)                     <span class="com">-- show the character</span></code></pre>
     <div class="uses"><b>Use for:</b> AI movement (walk / run / turn to a point), animations, talking, hiding /
     showing characters, everything the game's own scripts do.</div></div>

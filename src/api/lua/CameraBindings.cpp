@@ -6,11 +6,13 @@
 #include "core/Addresses.hpp"
 #include "core/CameraHook.hpp"
 #include "core/Memory.hpp"
+#include "sdk/EntityList.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
 
 #include "Bindings.hpp"
 #include "CameraBindings.hpp"
+#include "EntityBindings.hpp"
 #include "LuaUtil.hpp"
 
 namespace nierfw::lua {
@@ -26,6 +28,7 @@ float clamp_finite(float v, float lo, float hi, float fallback) {
 // All Lua runs under one mutex, and a reload builds a new state (bind_camera clears these), so no locking here.
 std::map<std::string, core::camera::Offset> g_offsets{};
 std::string g_focus_owner{}; // script that set the focus; another script's clear_focus does not remove it
+std::string g_subject_owner{}; // same rule for the subject
 
 void apply_offsets() {
     if (g_offsets.empty()) {
@@ -53,6 +56,7 @@ void apply_offsets() {
 void bind_camera(sol::state& lua, sol::table nier) {
     g_offsets.clear();
     g_focus_owner.clear();
+    g_subject_owner.clear();
     auto camera = lua.create_table();
     nier["camera"] = camera;
 
@@ -135,6 +139,49 @@ void bind_camera(sol::state& lua, sol::table nier) {
             core::camera::clear_script_focus();
             g_focus_owner.clear();
         }
+    };
+
+    // nier.camera.set_subject(entity | handle | nil): the game's camera follows this entity instead of the player (enemy,
+    // NPC, Pod...). It is the field the game itself switches when Pascal becomes playable; the game's rotation, distance
+    // and set_offset keep working. Only the view changes: the player still controls their character. Applied before
+    // every camera update; while loading, and when the entity is destroyed (the request is then dropped), the camera
+    // follows the game's subject again. One subject at a time: the last script to set it owns it, and only that
+    // script's clear_subject (or set_subject(nil)) removes it.
+    camera["set_subject"] = [](sol::object target) {
+        uint32_t handle = 0;
+        if (target.is<LuaEntity>()) {
+            handle = target.as<LuaEntity>().handle;
+        } else if (target.get_type() == sol::type::number) {
+            handle = static_cast<uint32_t>(target.as<double>());
+        } else if (target.valid() && target.get_type() != sol::type::lua_nil) {
+            throw sol::error{"nier.camera.set_subject: expected an Entity, an entity handle or nil"};
+        }
+        if (handle == 0) {
+            if (g_subject_owner.empty() || g_subject_owner == current_script_name()) {
+                core::camera::clear_script_subject();
+                g_subject_owner.clear();
+            }
+            return;
+        }
+        if (!sdk::EntityList::get_by_handle(handle)) {
+            throw sol::error{"nier.camera.set_subject: no entity with that handle"};
+        }
+        core::camera::set_script_subject(handle);
+        g_subject_owner = current_script_name();
+    };
+    camera["clear_subject"] = [] {
+        if (g_subject_owner.empty() || g_subject_owner == current_script_name()) {
+            core::camera::clear_script_subject();
+            g_subject_owner.clear();
+        }
+    };
+    // The entity set by set_subject (any script), or nil (the camera follows what the game chose).
+    camera["get_subject"] = []() -> sol::optional<LuaEntity> {
+        const uint32_t h = core::camera::script_subject();
+        if (h == 0) {
+            return sol::nullopt;
+        }
+        return LuaEntity{h};
     };
 
     // "active", "paused: <reason>", "overridden by the Camera tab", "idle" (no offset) or "unavailable"

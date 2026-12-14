@@ -89,6 +89,8 @@
 --   nier.game.flag(group, bit)     the game's own flag words, group = "STA" | "STP" | "GAME" | "DISP"
 --   nier.game.flags(group)         array of set bits (watch them live in the Game tab)
 --   nier.game.set_flag(group, bit, on)   game thread only; same as the game's MiscState.<GROUP>_ON/_OFF
+--   nier.camera.set_subject(entity) the camera follows this entity (Entity or handle) instead of the player;
+--                                  clear_subject() / set_subject(nil); get_subject() -> Entity or nil
 --   nier.game.known                observed bits: STP_LOADING (176), GAME_TALKING (24)
 --
 -- Game script functions (the game's own "Class.function" registry, 869 on this build):

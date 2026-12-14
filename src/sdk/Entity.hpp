@@ -18,6 +18,8 @@ public:
     static constexpr uintptr_t OFFSET_NAME = 0x8;      // char[32]
     static constexpr uintptr_t OFFSET_HANDLE = 0x30;   // uint32_t
     static constexpr uintptr_t OFFSET_BEHAVIOR = 0x48; // Behavior* (cObj-derived)
+    static constexpr uintptr_t OFFSET_CAMERA_SUBJECT = 0x60; // what the camera's subject getter +0x385F10 returns
+                                                              // (NierFramework reversing 2026-12-11; == behavior live)
     static constexpr size_t NAME_SIZE = 32;
 
     explicit Entity(uintptr_t address)

@@ -74,6 +74,7 @@ $required = @(
     "SMOKETEST camera.get =\s+nil",
     "SMOKETEST camera.status =\s+unavailable",
     "SMOKETEST camera focus bad args rejected =\s+true",
+    "SMOKETEST camera subject unknown handle rejected =\s+true\s+bad type rejected =\s+true\s+none =\s+true",
     "SMOKETEST time type =\s+number\s+nonneg =\s+true",
     "SMOKETEST data_dir absolute =\s+true\s+roundtrip =\s+ok",
     "\[Lua\] Loaded zz_test_game\.lua",

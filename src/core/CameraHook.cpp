@@ -14,6 +14,7 @@
 #include "Memory.hpp"
 #include "sdk/Math.hpp"
 #include "sdk/Offsets.hpp"
+#include "sdk/EntityList.hpp"
 #include "sdk/GameState.hpp"
 #include "sdk/Player.hpp"
 
@@ -30,6 +31,11 @@ Offset g_script_offset{};
 bool g_script_active{};
 sdk::Vector3f g_script_focus{};
 bool g_focus_active{};
+
+// Camera subject override. Requested from any thread; everything else lives on the camera update's thread.
+std::atomic<uint32_t> g_subject_request{0};
+uint32_t g_subject_written{0}; // handle we wrote into the camera (0 = not overriding)
+uint32_t g_subject_game{0};    // handle the game had before we overrode it
 
 std::atomic<uint64_t> g_calls{0};
 std::atomic<uint32_t> g_tid{0};
@@ -180,6 +186,72 @@ const char* should_skip(uintptr_t self) {
     return nullptr;
 }
 
+// Writes the camera's subject the way the game's setter +0x73F8A0 does (pointers first, the handle the update
+// resolves last). False if the entity is gone.
+bool write_subject(uintptr_t self, uint32_t handle) {
+    const auto entity = sdk::EntityList::get_by_handle(handle);
+    if (!entity) {
+        return false;
+    }
+    const auto behavior = entity->behavior();
+    const auto extra = mem::safe_read<uintptr_t>(entity->address() + sdk::Entity::OFFSET_CAMERA_SUBJECT);
+    if (!behavior || !extra || *behavior == 0 || *extra == 0) {
+        return false;
+    }
+    namespace cam = sdk::offsets::cCameraGame;
+    return mem::safe_write(self + cam::subject_behavior, *behavior) && mem::safe_write(self + cam::subject_extra, *extra) &&
+           mem::safe_write(self + cam::subject_handle, handle);
+}
+
+// Before the game's update: apply / keep / undo the script subject.
+void update_subject(uintptr_t self) {
+    if (addresses::camera_game == nullptr || !addresses::camera_game->ok() || self != *addresses::camera_game->get()) {
+        return;
+    }
+    const uint32_t request = g_subject_request;
+    if (request == 0 && g_subject_written == 0) {
+        return;
+    }
+    const auto current = mem::safe_read<uint32_t>(self + sdk::offsets::cCameraGame::subject_handle);
+    if (!current) {
+        return;
+    }
+    // The game picked a new subject itself (player change, area load): that is now the one to give back.
+    if (g_subject_written != 0 && *current != g_subject_written) {
+        g_subject_game = *current;
+        g_subject_written = 0;
+    }
+
+    if (request != 0 && !sdk::game::is_loading().value_or(true)) {
+        if (g_subject_written == request) {
+            return;
+        }
+        if (sdk::EntityList::get_by_handle(request)) {
+            if (g_subject_written == 0) {
+                g_subject_game = *current;
+            }
+            if (write_subject(self, request)) {
+                g_subject_written = request;
+            }
+            return;
+        }
+        spdlog::info("[Camera] subject 0x{:X} is gone: the camera follows the game's subject again", request);
+        uint32_t expected = request;
+        g_subject_request.compare_exchange_strong(expected, 0);
+    }
+
+    // No request (or loading / entity gone): give the game its subject back.
+    if (g_subject_written != 0) {
+        if (!write_subject(self, g_subject_game)) {
+            if (const auto player = sdk::EntityList::current_player_handle()) {
+                write_subject(self, *player);
+            }
+        }
+        g_subject_written = 0;
+        g_subject_game = 0;
+    }
+}
+
 // void cCameraGame::update(this). Only rcx is used by the function; the other argument registers
 // are forwarded untouched anyway.
 uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr_t a4) {
@@ -187,6 +259,7 @@ uintptr_t camera_update_hook(uintptr_t self, uintptr_t a2, uintptr_t a3, uintptr
         for (auto& p : g_pairs) {
             restore_pair(self, p);
         }
+        update_subject(self);
     }
 
     const auto result = g_hook->original<decltype(&camera_update_hook)>()(self, a2, a3, a4);
@@ -272,6 +345,18 @@ void set_script_focus(float x, float y, float z) {
 void clear_script_focus() {
     std::scoped_lock _{g_exp_mutex};
     g_focus_active = false;
+}
+
+void set_script_subject(uint32_t entity_handle) {
+    g_subject_request = entity_handle;
+}
+
+void clear_script_subject() {
+    g_subject_request = 0;
+}
+
+uint32_t script_subject() {
+    return g_subject_request;
 }
 
 const char* to_string(Source s) {

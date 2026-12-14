@@ -212,6 +212,13 @@ inline constexpr uint32_t position_copy1 = 0x140;  // Vector3f, tracks position.
 inline constexpr uint32_t target_copy1 = 0x150;    // Vector3f, tracks target
 inline constexpr uint32_t position_copy2 = 0x310;  // Vector3f, identical to position_copy1 in recordings
 inline constexpr uint32_t target_copy2 = 0x320;    // Vector3f, identical to target_copy1 in recordings
+// Subject the camera follows (NierFramework reversing 2026-12-11): the game's setter +0x73F8A0(&cam+0xD0, Entity*)
+// writes {uint32 handle @+0xD0, Entity+0x48 @+0xD8, Entity+0x60 @+0xE0}. The update (+0x721DF0 -> +0x7391F0) resolves
+// the handle every frame (unless global +0x1029B30 & 0x4000 -> the player, or a timed override at +0x8444/+0x8448).
+// Live: Pascal's playable state points it at Pascal; writing A2's handle made the camera follow A2.
+inline constexpr uint32_t subject_handle = 0xD0;   // uint32 entity handle
+inline constexpr uint32_t subject_behavior = 0xD8; // Entity+0x48 (behavior)
+inline constexpr uint32_t subject_extra = 0xE0;    // Entity+0x60 (getter +0x385F10; the update reads the subject from it)
 inline constexpr uint32_t mode = 0x390;            // int32 state switched on by the update (0 in exploration and combat)
 inline constexpr uint32_t desired_distance = 0x3B0; // float, rewritten every frame (3.8 idle, 4.6-6.4 moving/combat). Live
 inline constexpr uint32_t pitch = 0x3F0;           // float radians (~0 .. -1.29). Live

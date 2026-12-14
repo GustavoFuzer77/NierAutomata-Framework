@@ -63,6 +63,13 @@ void clear_script_offset();
 void set_script_focus(float x, float y, float z);
 void clear_script_focus();
 
+// Script subject (any thread): the entity the game's camera follows instead of the player (cCameraGame+0xD0, the same
+// field the game sets when Pascal becomes playable). Applied right before each camera update; the subject the game
+// had is put back on clear, when the entity is destroyed, or while loading. 0 = none. Cleared when scripts are reloaded.
+void set_script_subject(uint32_t entity_handle);
+void clear_script_subject();
+uint32_t script_subject(); // the requested handle (0 = none)
+
 // Call from the render thread once per frame (updates the call rate).
 void on_present();
 
